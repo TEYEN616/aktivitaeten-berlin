@@ -13,28 +13,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,227 +40,176 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
+/** Startseite: ein Schild mit einem Pfeil. Farbe = Art des Ortes. */
 @Composable
-fun JetztSeite(
-    modell: AppModell,
-    a: Ansicht,
-    laden: Ladestand,
-    erlaubt: Boolean,
-    erlauben: () -> Unit,
-    zumKompass: (Ort) -> Unit,
-    alle: (Kategorie) -> Unit,
-) {
-    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp)) {
-                Text(
-                    DateTimeFormatter.ofPattern("EEEE, d. MMMM · H:mm", Locale.GERMAN).format(a.jetzt),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text("Was passt jetzt?", style = MaterialTheme.typography.headlineLarge)
-                if (sonderzeitenWahrscheinlich(a.jetzt.toLocalDate())) {
-                    Text(
-                        "Feiertagszeit: Viele Orte haben heute andere Zeiten. Schau vorher auf die Webseite.",
-                        Modifier.padding(top = 6.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        if (a.hier == null) item { StandortHinweis(erlaubt, erlauben) }
-        items(a.vorschlaege, key = { it.idee.titel }) { v ->
-            Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Punktfarbe(v.idee.kategorie, 14)
-                        Spacer(Modifier.width(10.dp))
-                        Text(v.idee.titel, style = MaterialTheme.typography.titleLarge)
-                    }
-                    Text(v.idee.grund, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val ort = v.ort
-                    if (ort == null) {
-                        Text("Gerade nichts Offenes in den geladenen Orten.", Modifier.padding(top = 8.dp))
-                    } else {
-                        Column(Modifier.fillMaxWidth().clickable { modell.detail.value = ort }.padding(vertical = 8.dp)) {
-                            Text(ort.name, fontWeight = FontWeight.SemiBold)
-                            val weit = v.entfernung?.let { entfernungText(it) + " · " }.orEmpty()
-                            Text(weit + statusText(ort, a.jetzt), color = statusFarbe(ort, a.jetzt))
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (ort != null && a.hier != null) Button({ zumKompass(ort) }) { Text("Kompass dorthin") }
-                        TextButton({ alle(v.idee.kategorie) }) { Text("Alle ansehen") }
-                    }
-                }
-            }
-        }
-        if (eislaufenSpaeter(a.jetzt)) item {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Punktfarbe(Kategorie.EIS, 14)
-                Text("Eislaufen: am Tag wieder, Saison bis März", Modifier.weight(1f).padding(horizontal = 10.dp))
-                TextButton({ alle(Kategorie.EIS) }) { Text("Eisbahnen") }
-            }
-        }
-        item { DatenZeile(laden, a.hier != null, modell::aktualisieren) }
-    }
-}
-
-@Composable
-fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit) {
-    var liste by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.height(8.dp))
-        FilterZeile(a.filter, modell::filterAendern)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            listOf("Karte", "Liste").forEachIndexed { i, titel ->
-                SegmentedButton(liste == (i == 1), { liste = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(titel) }
-            }
-        }
-        if (a.hier == null) StandortHinweis(erlaubt, erlauben)
-        when {
-            !liste -> Karte(modell, a, Modifier.weight(1f).fillMaxWidth())
-            a.hier != null && a.treffer.isEmpty() -> Leer(a.filter, Modifier.weight(1f))
-            else -> LazyColumn(Modifier.weight(1f)) {
-                items(a.treffer.take(200), key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt) { modell.detail.value = t.ort } }
-            }
-        }
-        DatenZeile(laden, a.hier != null, modell::aktualisieren)
-    }
-}
-
-@Composable
-private fun Leer(f: Filter, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-        val rat = if (f.nurOffen) "Viele Orte haben unbekannte Zeiten: Schalte „Jetzt geöffnet“ aus." else "Wähle eine größere Entfernung oder eine andere Art."
-        Text("Nichts gefunden. $rat", textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-fun KompassSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit) {
+fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit) {
     val ziel = a.ziel
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)) {
-        item { FilterZeile(a.filter, modell::filterAendern) }
-        when {
-            a.hier == null -> item { StandortHinweis(erlaubt, erlauben) }
-            ziel == null -> item { Leer(a.filter) }
-            else -> {
-                item { Zielanzeige(modell, a, ziel) }
-                if (a.aufDemWeg.isNotEmpty()) item {
-                    Text(
-                        "Auf dem Weg Richtung ${himmelsrichtung(ziel.richtung)}",
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                items(a.aufDemWeg, key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt) { modell.detail.value = t.ort } }
-            }
+    var wegOffen by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    a.geheim -> "Überraschung"
+                    a.idee != null -> a.idee.titel
+                    a.farbschild == Schild.HEUTE && ziel != null && ziel.ort.status(a.jetzt) != Status.OFFEN -> "Demnächst"
+                    else -> a.farbschild.titel
+                },
+                Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Knopf("Karte", R.drawable.ic_karte, zurKarte)
         }
-        item { DatenZeile(laden, a.hier != null, modell::aktualisieren) }
+        when {
+            a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
+            ziel == null -> Leer(a.filter, laden, Modifier.weight(1f))
+            else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
+        }
+        if (a.hier != null) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Knopf("Auf gut Glück", klick = modell::aufGutGlueck)
+            if (a.geheim) Knopf("Ziel verraten", klick = modell::verraten)
+            else if (ziel != null) Knopf(if (a.idee != null) "Andere Idee" else "Anderer Ort", klick = modell::naechstesZiel)
+        }
+        SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
     }
+    if (wegOffen && ziel != null) AufDemWeg(a, ziel, { wegOffen = false }) { wegOffen = false; modell.detail.value = it }
 }
 
 @Composable
-private fun Zielanzeige(modell: AppModell, a: Ansicht, ziel: Treffer) {
+private fun Wegweiser(modell: AppModell, a: Ansicht, ziel: Treffer, modifier: Modifier, wegZeigen: () -> Unit) {
     val standort by modell.hier.collectAsStateWithLifecycle()
     val kompass by rememberKompass(standort?.let {
         GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), System.currentTimeMillis()).declination
     } ?: 0f)
     val da = ziel.entfernung < 30
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Zifferblatt(kompass.grad, ziel.richtung, Modifier.widthIn(max = 300.dp).fillMaxWidth(0.72f).aspectRatio(1f).padding(top = 12.dp))
-        Text(
-            if (da) "Du bist da" else entfernungText(ziel.entfernung),
-            style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold,
-        )
-        if (a.geheim && !da) {
-            Text("Überraschung", style = MaterialTheme.typography.titleLarge)
-            TextButton(modell::verraten) { Text("Ziel verraten") }
-        } else {
-            Column(Modifier.clickable { modell.detail.value = ziel.ort }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(ziel.ort.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+    val verdeckt = a.geheim && !da
+    Column(modifier.fillMaxWidth()) {
+        Pfeil(kompass.grad, ziel.richtung, da, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp))
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            // Feste Größe: Die Zahl soll auch bei großer Systemschrift in die Zeile passen.
+            val gross = with(LocalDensity.current) { (if (da) 84.dp else 108.dp).toSp() }
+            Text(
+                if (da) "Du bist da" else entfernungText(ziel.entfernung),
+                style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = gross, lineHeight = gross), maxLines = 1,
+            )
+            if (verdeckt) {
+                Text("Folge dem Pfeil", style = MaterialTheme.typography.headlineSmall)
+            } else {
+                Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { modell.detail.value = ziel.ort }.heightIn(min = 48.dp)) {
+                    Text(ziel.ort.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(schildStatus(ziel.ort, a), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            if (a.aufDemWeg.isNotEmpty() && !da) {
+                val n = a.aufDemWeg.size
+                Box(Modifier.clickable(onClick = wegZeigen).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(if (n == 1) "1 Ort auf dem Weg" else "$n Orte auf dem Weg", textDecoration = TextDecoration.Underline)
+                }
+            }
+            val genau = standort?.accuracy ?: 0f
+            val hinweis = when {
+                genau > 200 -> "Standort nur auf ${entfernungText(genau.toDouble())} genau. Erlaube „Genauer Standort“ oder geh ans Fenster."
+                !kompass.vorhanden -> "Kein Kompasssensor: Der Pfeil gilt, wenn du nach Norden schaust."
+                kompass.ungenau -> "Kompass ungenau: Bewege das Handy ein paar Mal in Form einer Acht."
+                sonderzeitenWahrscheinlich(a.jetzt.toLocalDate()) && !verdeckt -> "Feiertagszeit: Schau vorher nach, ob wirklich offen ist."
+                else -> "Luftlinie. Halte das Handy flach."
+            }
+            Text(hinweis, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private fun schildStatus(o: Ort, a: Ansicht): String {
+    val text = statusText(o, a.jetzt)
+    if (o.termine.isNotEmpty() || o.status(a.jetzt) != Status.ZU) return text
+    return "$text, morgen: ${o.heuteText(a.jetzt.toLocalDate().plusDays(1))}"
+}
+
+@Composable
+private fun Pfeil(blick: Float, richtung: Double, da: Boolean, modifier: Modifier) {
+    // Fortlaufender Winkel, damit der Pfeil über Norden den kurzen Weg nimmt.
+    val winkel = remember { Animatable((richtung - blick).toFloat()) }
+    LaunchedEffect(blick, richtung) {
+        winkel.animateTo(winkel.value + drehung(winkel.value.toDouble(), richtung - blick).toFloat(), spring(stiffness = 120f))
+    }
+    val farbe = LocalContentColor.current
+    val beschreibung = if (da) "Ziel erreicht" else "Ziel im ${himmelsrichtung(richtung)}"
+    Canvas(modifier.semantics { contentDescription = beschreibung }) {
+        val r = size.minDimension / 2
+        if (da) return@Canvas drawCircle(farbe, r * 0.6f)
+        fun p(x: Float, y: Float) = Offset(center.x + x * r, center.y + y * r)
+        rotate(winkel.value) {
+            // Alle Ecken liegen im Kreis, so wird beim Drehen nichts abgeschnitten.
+            val ecken = listOf(p(0f, -1f), p(0.77f, -0.12f), p(0.27f, -0.12f), p(0.27f, 0.96f), p(-0.27f, 0.96f), p(-0.27f, -0.12f), p(-0.77f, -0.12f))
+            drawPath(Path().apply { ecken.forEachIndexed { i, e -> if (i == 0) moveTo(e.x, e.y) else lineTo(e.x, e.y) }; close() }, farbe)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) -> Unit) {
+    ModalBottomSheet(onDismissRequest = zu) {
+        LazyColumn(Modifier.navigationBarsPadding()) {
+            item {
                 Text(
-                    "${ziel.ort.kategorie.titel} · ${statusText(ziel.ort, a.jetzt)}",
-                    color = statusFarbe(ziel.ort, a.jetzt),
+                    "Auf dem Weg Richtung ${himmelsrichtung(ziel.richtung)}",
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineSmall,
                 )
             }
-        }
-        val genau = standort?.accuracy ?: 0f
-        val hinweis = when {
-            genau > 200 -> "Standort nur auf ${entfernungText(genau.toDouble())} genau: Erlaube „Genauer Standort“ oder geh ans Fenster."
-            !kompass.vorhanden -> "Kein Kompasssensor: Die Nadel gilt, wenn du nach Norden schaust."
-            kompass.ungenau -> "Kompass ungenau: Bewege das Handy ein paar Mal in Form einer Acht."
-            else -> "Luftlinie nach ${himmelsrichtung(ziel.richtung)}. Handy flach halten."
-        }
-        Text(hinweis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(modell::aufGutGlueck) { Text("Auf gut Glück") }
-            OutlinedButton(modell::naechstesZiel) { Text("Anderer Ort") }
+            items(a.aufDemWeg, key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt) { klick(t.ort) } }
         }
     }
 }
 
 @Composable
-private fun Zifferblatt(blick: Float, richtung: Double, modifier: Modifier) {
-    // Fortlaufende Winkel, damit die Nadel über Norden den kurzen Weg nimmt.
-    val rose = remember { Animatable(-blick) }
-    val nadel = remember { Animatable((richtung - blick).toFloat()) }
-    LaunchedEffect(blick) {
-        rose.animateTo(rose.value + drehung(rose.value.toDouble(), -blick.toDouble()).toFloat(), spring(stiffness = 120f))
+private fun Leer(f: Filter, laden: Ladestand, modifier: Modifier = Modifier) {
+    val rat = when {
+        f.nurOffen -> "Gerade nichts sicher geöffnet. Tippe auf „Offen“, um alle zu sehen."
+        f.schild == Schild.GEMERKT -> "Noch nichts gemerkt. Öffne einen Ort und tippe auf „Merken“."
+        f.schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
+        f.schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe unter „Karte“ auf „Aktualisieren“."
+        laden.laedt -> "Orte werden geladen …"
+        laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe unter „Karte“ auf „Aktualisieren“."
+        else -> "Hier in der Nähe nichts gefunden. Wähle unten ein anderes Schild."
     }
-    LaunchedEffect(blick, richtung) {
-        nadel.animateTo(nadel.value + drehung(nadel.value.toDouble(), richtung - blick).toFloat(), spring(stiffness = 120f))
+    Box(modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
+        Text(rat, style = MaterialTheme.typography.headlineSmall)
     }
-    val farben = MaterialTheme.colorScheme
-    val schrift = MaterialTheme.typography.titleMedium
-    val messer = rememberTextMeasurer()
-    val beschreibung = "Ziel im ${himmelsrichtung(richtung)}"
-    Canvas(modifier.semantics { contentDescription = beschreibung }) {
-        val r = size.minDimension / 2
-        drawCircle(farben.surfaceContainer, r)
-        drawCircle(farben.outline, r - 1.dp.toPx(), style = Stroke(1.5.dp.toPx()))
-        for (i in 0 until 72) rotate(rose.value + i * 5f) {
-            val lang = i % 18 == 0
-            drawLine(
-                farben.outline, Offset(center.x, center.y - r + 6.dp.toPx()),
-                Offset(center.x, center.y - r + (if (lang) 16 else 11).dp.toPx()), (if (lang) 3 else 1).dp.toPx(),
-            )
-        }
-        listOf("N", "O", "S", "W").forEachIndexed { i, b ->
-            rotate(rose.value + i * 90f) {
-                val t = messer.measure(b, schrift)
-                drawText(t, if (i == 0) Signal else farben.onSurfaceVariant, Offset(center.x - t.size.width / 2f, center.y - r + 20.dp.toPx()))
+}
+
+/** Karte oder Liste. Bedient wird unten, oben bleibt alles frei. */
+@Composable
+fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zumKompass: () -> Unit) {
+    var liste by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        when {
+            !liste -> Karte(modell, a, Modifier.weight(1f).fillMaxWidth())
+            a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f).statusBarsPadding())
+            a.treffer.isEmpty() -> Leer(a.filter, laden, Modifier.weight(1f).statusBarsPadding())
+            else -> Flaeche(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.onBackground, Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
+                    items(a.treffer.take(200), key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt) { modell.detail.value = t.ort } }
+                }
             }
         }
-        rotate(nadel.value) {
-            val halb = r * 0.13f
-            val spitze = Path().apply {
-                moveTo(center.x, center.y - r * 0.66f); lineTo(center.x + halb, center.y); lineTo(center.x - halb, center.y); close()
-            }
-            val ende = Path().apply {
-                moveTo(center.x, center.y + r * 0.42f); lineTo(center.x + halb, center.y); lineTo(center.x - halb, center.y); close()
-            }
-            drawPath(ende, farben.outline)
-            drawPath(spitze, Signal)
+        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Knopf("Kompass", R.drawable.ic_kompass, zumKompass)
+            if (liste) Knopf("Karte", R.drawable.ic_karte) { liste = false } else Knopf("Liste", R.drawable.ic_liste) { liste = true }
+            Knopf("Offen", gewaehlt = a.filter.nurOffen, klick = modell::nurOffeneUmschalten)
         }
-        drawCircle(farben.surfaceContainer, r * 0.045f)
+        DatenZeile(laden) { modell.aktualisieren(vonHand = true) }
+        SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
     }
 }
 

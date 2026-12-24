@@ -4,26 +4,28 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
@@ -46,9 +48,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun App(modell: AppModell) {
-    var reiter by rememberSaveable { mutableIntStateOf(0) }
+    var karte by rememberSaveable { mutableStateOf(false) }
     val ansicht by modell.ansicht.collectAsStateWithLifecycle()
     val laden by modell.laden.collectAsStateWithLifecycle()
     val detail by modell.detail.collectAsStateWithLifecycle()
@@ -56,35 +58,31 @@ private fun App(modell: AppModell) {
     val fragen = rememberLauncherForActivityResult(RequestMultiplePermissions()) { modell.ortungStarten() }
     val erlauben = { fragen.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) }
     LaunchedEffect(Unit) { if (!modell.erlaubt.value) erlauben() }
+    BackHandler(karte) { karte = false }
 
-    val zumKompass = { ort: Ort -> modell.zielSetzen(ort); modell.detail.value = null; reiter = 2 }
+    // Auf der Karte gehört die Farbe zum gewählten Schild, nicht zum Ziel des Kompasses.
+    val schild = if (karte) ansicht.filter.schild else ansicht.farbschild
+    val grund by animateColorAsState(Color(schild.farbe), tween(350), label = "grund")
+    val schrift by animateColorAsState(Color(schild.schrift), tween(350), label = "schrift")
 
-    Scaffold(bottomBar = {
-        NavigationBar {
-            listOf(
-                "Jetzt" to R.drawable.ic_jetzt,
-                "Karte" to R.drawable.ic_karte,
-                "Kompass" to R.drawable.ic_kompass,
-            ).forEachIndexed { i, (titel, bild) ->
-                NavigationBarItem(
-                    selected = reiter == i,
-                    onClick = { reiter = i },
-                    icon = { Icon(painterResource(bild), null) },
-                    label = { Text(titel) },
-                )
-            }
-        }
-    }) { rand ->
-        Box(Modifier.fillMaxSize().padding(rand)) {
-            when (reiter) {
-                0 -> JetztSeite(modell, ansicht, laden, erlaubt, erlauben, zumKompass) { k ->
-                    modell.kategorieWaehlen(k)
-                    reiter = 1
-                }
-                1 -> KartenSeite(modell, ansicht, laden, erlaubt, erlauben)
-                else -> KompassSeite(modell, ansicht, laden, erlaubt, erlauben)
-            }
+    val dunkel = isSystemInDarkTheme()
+    val fenster = LocalActivity.current?.window
+    val schriftDunkel = Color(schild.schrift).luminance() < 0.5f
+    LaunchedEffect(karte, schriftDunkel, dunkel) {
+        fenster?.let {
+            val leisten = WindowCompat.getInsetsController(it, it.decorView)
+            leisten.isAppearanceLightStatusBars = if (karte) !dunkel else schriftDunkel
+            leisten.isAppearanceLightNavigationBars = schriftDunkel
         }
     }
-    detail?.let { OrtBlatt(it, ansicht, { modell.detail.value = null }, zumKompass) }
+
+    CompositionLocalProvider(LocalSchildfarbe provides grund) {
+        Flaeche(grund, schrift, Modifier.fillMaxSize()) {
+            if (karte) KartenSeite(modell, ansicht, laden, erlaubt, erlauben) { karte = false }
+            else SchildSeite(modell, ansicht, laden, erlaubt, erlauben) { karte = true }
+        }
+    }
+    detail?.let { ort ->
+        OrtBlatt(ort, ansicht, { modell.detail.value = null }, modell::merken) { modell.zielSetzen(it); modell.detail.value = null; karte = false }
+    }
 }

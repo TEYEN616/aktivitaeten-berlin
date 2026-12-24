@@ -6,11 +6,13 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,15 +24,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
@@ -38,23 +46,33 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-val Signal = Color(0xFFFF6B4A)
+/** Barlow Condensed (SIL OFL, siehe assets/barlow_OFL.txt): der Schrift auf Straßenschildern verwandt. */
+val Barlow = FontFamily(
+    Font(R.font.barlow_condensed_medium, FontWeight.Medium),
+    Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold),
+)
 
 private val Hell = lightColorScheme(
     primary = Color(0xFF14506F), onPrimary = Color.White, secondary = Color(0xFF14506F),
@@ -76,22 +94,88 @@ private val Dunkel = darkColorScheme(
 @Composable
 fun AppThema(inhalt: @Composable () -> Unit) {
     val t = Typography()
+    fun schild(groesse: Int, dicke: FontWeight = FontWeight.Medium) =
+        TextStyle(fontFamily = Barlow, fontWeight = dicke, fontSize = groesse.sp, lineHeight = (groesse * 1.1f).sp)
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) Dunkel else Hell,
         typography = t.copy(
-            headlineLarge = t.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
-            titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
-            titleMedium = t.titleMedium.copy(fontWeight = FontWeight.Bold),
+            headlineLarge = schild(38), headlineMedium = schild(30), headlineSmall = schild(26),
+            titleLarge = schild(22), titleMedium = schild(20, FontWeight.SemiBold), labelLarge = schild(19, FontWeight.SemiBold),
         ),
         content = inhalt,
     )
 }
 
+/** Fläche mit eigener Farbe; Text und Symbole darin übernehmen [schrift]. */
 @Composable
-fun Punktfarbe(k: Kategorie, groesse: Int = 12) =
-    Box(Modifier.size(groesse.dp).background(Color(k.farbe), CircleShape))
+fun Flaeche(farbe: Color, schrift: Color, modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) =
+    Surface(modifier.fillMaxWidth(), color = farbe, contentColor = schrift, content = inhalt)
 
-fun statusText(o: Ort, jetzt: LocalDateTime) = when (o.status(jetzt)) {
+/** Umrandeter Knopf in der Schildfarbe; [gewaehlt] dreht die Farben um. */
+@Composable
+fun Knopf(text: String, bild: Int? = null, klick: () -> Unit) = Knopf(text, bild, null, klick)
+
+@Composable
+fun Knopf(text: String, bild: Int? = null, gewaehlt: Boolean?, klick: () -> Unit) {
+    val schrift = LocalContentColor.current
+    val grund = LocalSchildfarbe.current
+    val an = gewaehlt == true
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(CircleShape)
+            .background(if (an) schrift else Color.Transparent)
+            .border(1.5.dp, schrift, CircleShape)
+            .then(if (gewaehlt == null) Modifier.clickable(role = Role.Button, onClick = klick) else Modifier.toggleable(gewaehlt, role = Role.Switch) { klick() })
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val farbe = if (an) grund else schrift
+        bild?.let { Icon(painterResource(it), null, Modifier.size(20.dp), tint = farbe) }
+        Text(text, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+val LocalSchildfarbe = staticCompositionLocalOf { Color.Black }
+
+private val Schild.bild get() = when (this) {
+    Schild.JETZT -> R.drawable.ic_jetzt
+    Schild.HEUTE -> R.drawable.ic_heute
+    Schild.SPAETI -> R.drawable.ic_spaeti
+    Schild.BAR -> R.drawable.ic_bar
+    Schild.ESSEN -> R.drawable.ic_essen
+    Schild.CAFE -> R.drawable.ic_cafe
+    Schild.GEMERKT -> R.drawable.ic_gemerkt
+    Schild.EIS -> R.drawable.ic_eis
+    Schild.BADEN -> R.drawable.ic_baden
+    Schild.KULTUR -> R.drawable.ic_kultur
+    Schild.NATUR -> R.drawable.ic_natur
+    Schild.SPASS -> R.drawable.ic_spass
+}
+
+/** Die Schilder als Symbole am Daumen, gleich auf Startseite und Karte. */
+@Composable
+fun SchildLeiste(a: Ansicht, waehlen: (Schild) -> Unit, modifier: Modifier = Modifier) {
+    val schrift = LocalContentColor.current
+    val grund = LocalSchildfarbe.current
+    val alle = schilder(a.jetzt.monthValue)
+    // Beim Wechsel zwischen Kompass und Karte bleibt das gewählte Schild sichtbar.
+    val stelle = rememberLazyListState((alle.indexOf(a.filter.schild) - 3).coerceAtLeast(0))
+    LazyRow(modifier.fillMaxWidth().selectableGroup(), stelle, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+        items(alle) { s ->
+            val an = s == a.filter.schild
+            Box(
+                Modifier.size(52.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent)
+                    .selectable(an, role = Role.Tab) { waehlen(s) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(s.bild), s.titel, Modifier.size(26.dp), tint = if (an) grund else schrift) }
+        }
+    }
+}
+
+@Composable
+fun Punktfarbe(k: Kategorie) = Box(Modifier.size(14.dp).background(Color(k.schild.farbe), CircleShape))
+
+fun statusText(o: Ort, jetzt: LocalDateTime) = if (o.termine.isNotEmpty()) terminText(o, jetzt) else when (o.status(jetzt)) {
     Status.OFFEN -> "jetzt geöffnet"
     Status.ZU -> "geschlossen"
     Status.UNBEKANNT -> "Zeiten unbekannt"
@@ -104,72 +188,29 @@ fun statusFarbe(o: Ort, jetzt: LocalDateTime): Color = when (o.status(jetzt)) {
     Status.UNBEKANNT -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/** Art, Entfernung und "jetzt geöffnet": eine Zeile, auf Karte und Kompass gleich. */
-@Composable
-fun FilterZeile(filter: Filter, aendern: (Filter) -> Unit) {
-    var menue by remember { mutableStateOf(false) }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Box {
-                FilterChip(
-                    selected = filter.maxMeter != null,
-                    onClick = { menue = true },
-                    label = { Text(filter.maxMeter?.let { "bis ${it / 1000} km" } ?: "Entfernung") },
-                )
-                DropdownMenu(menue, { menue = false }) {
-                    for (m in listOf(null, 1000, 2000, 5000)) {
-                        DropdownMenuItem(
-                            text = { Text(m?.let { "bis ${it / 1000} km" } ?: "egal wie weit") },
-                            onClick = { aendern(filter.copy(maxMeter = m)); menue = false },
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            FilterChip(
-                selected = filter.nurOffen,
-                onClick = { aendern(filter.copy(nurOffen = !filter.nurOffen)) },
-                label = { Text("Jetzt geöffnet") },
-            )
-        }
-        items(Kategorie.entries) { k ->
-            FilterChip(
-                selected = filter.kategorie == k,
-                onClick = { aendern(filter.copy(kategorie = if (filter.kategorie == k) null else k)) },
-                leadingIcon = { Punktfarbe(k) },
-                label = { Text(k.titel) },
-            )
-        }
-    }
-}
-
 @Composable
 fun OrtZeile(t: Treffer, jetzt: LocalDateTime, klick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = klick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = klick).heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Punktfarbe(t.ort.kategorie)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.ort.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.ort.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "${t.ort.kategorie.titel} · ${statusText(t.ort, jetzt)}",
-                style = MaterialTheme.typography.bodySmall, color = statusFarbe(t.ort, jetzt),
+                "${t.ort.kategorie.titel}, ${statusText(t.ort, jetzt)}",
+                style = MaterialTheme.typography.bodyMedium, color = statusFarbe(t.ort, jetzt),
             )
         }
         Spacer(Modifier.width(12.dp))
-        Text(entfernungText(t.entfernung), style = MaterialTheme.typography.titleMedium)
+        Text(entfernungText(t.entfernung), style = MaterialTheme.typography.headlineSmall)
     }
 }
 
 /** Stand der Daten mit der vorgeschriebenen Nennung von OpenStreetMap. */
 @Composable
-fun DatenZeile(l: Ladestand, hierBekannt: Boolean, aktualisieren: () -> Unit) {
+fun DatenZeile(l: Ladestand, aktualisieren: () -> Unit) {
     val context = LocalContext.current
     val zeit = l.stand?.let {
         DateTimeFormatter.ofPattern("d.M., H:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
@@ -181,72 +222,80 @@ fun DatenZeile(l: Ladestand, hierBekannt: Boolean, aktualisieren: () -> Unit) {
         zeit != null -> "Orte vom $zeit"
         else -> "Bisher nur die Eisbahnen geladen"
     }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text, style = MaterialTheme.typography.bodySmall)
             Text(
-                "Daten © OpenStreetMap, ODbL",
+                "Daten © OpenStreetMap (ODbL), kulturdaten.berlin (CC BY)",
                 Modifier.clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.Underline,
             )
         }
-        TextButton(aktualisieren, enabled = !l.laedt && hierBekannt) { Text("Aktualisieren") }
+        TextButton(aktualisieren, enabled = !l.laedt, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {
+            Text("Aktualisieren")
+        }
     }
 }
 
 @Composable
-fun StandortHinweis(erlaubt: Boolean, erlauben: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+fun StandortHinweis(erlaubt: Boolean, erlauben: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         if (erlaubt) {
-            Text("Standort wird gesucht …", style = MaterialTheme.typography.titleMedium)
+            Text("Standort wird gesucht …", style = MaterialTheme.typography.headlineMedium)
             Text("Geht am schnellsten draußen oder am Fenster. Ist der Standort am Handy eingeschaltet?")
         } else {
-            Text("Dein Standort fehlt noch", style = MaterialTheme.typography.titleMedium)
+            Text("Dein Standort fehlt noch", style = MaterialTheme.typography.headlineMedium)
             Text("Er bleibt auf dem Handy. Der Ortsdienst bekommt nur einen auf etwa 2 km gerundeten Bereich.")
-            Button(erlauben, Modifier.padding(top = 12.dp)) { Text("Standort erlauben") }
+            Knopf("Standort erlauben", klick = erlauben)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, zumKompass: (Ort) -> Unit) {
+fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, merken: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = zu, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        CompositionLocalProvider(LocalSchildfarbe provides MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(
-            Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Punktfarbe(ort.kategorie)
                 Spacer(Modifier.width(8.dp))
-                val weg = a.hier?.let { " · ${entfernungText(entfernung(it, ort.punkt))} Luftlinie" }.orEmpty()
+                val weg = a.hier?.let { ", ${entfernungText(entfernung(it, ort.punkt))} Luftlinie" }.orEmpty()
                 Text(ort.kategorie.titel + weg, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(ort.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(ort.name, style = MaterialTheme.typography.headlineLarge)
             Text(statusText(ort, a.jetzt), color = statusFarbe(ort, a.jetzt), fontWeight = FontWeight.SemiBold)
             val tag = a.jetzt.toLocalDate()
-            Text("Heute: " + ort.heuteText(tag))
-            Text("Morgen: " + ort.heuteText(tag.plusDays(1)))
-            if (ort.saison == null && ort.status(a.jetzt) != Status.UNBEKANNT && sonderzeitenWahrscheinlich(tag)) {
+            if (ort.termine.isEmpty()) {
+                Text("Heute: " + ort.heuteText(tag))
+                Text("Morgen: " + ort.heuteText(tag.plusDays(1)))
+            }
+            if (ort.saison == null && ort.termine.isEmpty() && ort.status(a.jetzt) != Status.UNBEKANNT && sonderzeitenWahrscheinlich(tag)) {
                 Text("Heute gelten oft Sonderzeiten.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             ort.adresse?.let { Text(it) }
+            ort.info?.let { Text(it, Modifier.padding(top = 6.dp), maxLines = 12, overflow = TextOverflow.Ellipsis) }
             ort.saison?.let { s ->
                 Text(s.info)
                 val bis = s.bis?.let { "bis ${datum(it)}" } ?: "Ende nicht bekannt"
                 Text("Saison: " + (s.von?.let { "ab ${datum(it)}, " }.orEmpty()) + bis)
                 Text(
-                    "Geprüft am ${datum(s.geprueft)} · Quelle ansehen",
+                    "Geprüft am ${datum(s.geprueft)}, Quelle ansehen",
                     Modifier.clickable { oeffnen(context, s.quelle) }.padding(vertical = 8.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                 )
             }
             Button({ zumKompass(ort) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Kompass dorthin") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ oeffnen(context, googleMaps(ort)) }, Modifier.weight(1f)) { Text("In Google Maps öffnen") }
-                ort.link?.let { OutlinedButton({ oeffnen(context, it) }) { Text("Webseite") } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Knopf("Gemerkt".takeIf { ort.id in a.gemerkt } ?: "Merken", R.drawable.ic_gemerkt, gewaehlt = ort.id in a.gemerkt) { merken(ort) }
+                Knopf("Google Maps") { oeffnen(context, googleMaps(ort)) }
+                ort.link?.let { Knopf("Webseite") { oeffnen(context, it) } }
             }
+        }
         }
     }
 }

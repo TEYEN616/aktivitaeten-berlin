@@ -114,7 +114,7 @@ fun Karte(modell: AppModell, a: Ansicht, modifier: Modifier) {
                 Feature.fromGeometry(Point.fromLngLat(t.ort.punkt.lon, t.ort.punkt.lat)).apply {
                     addStringProperty("id", t.ort.id)
                     addStringProperty("name", t.ort.name)
-                    addStringProperty("farbe", "#%06X".format(t.ort.kategorie.farbe and 0xFFFFFF))
+                    addStringProperty("farbe", "#%06X".format(t.ort.kategorie.schild.farbe and 0xFFFFFF))
                 }
             }),
         )

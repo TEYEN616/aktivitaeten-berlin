@@ -21,13 +21,14 @@ data class Idee(
     }
 }
 
-private val WINTER = setOf(12, 1, 2, 3)
+val WINTER = setOf(12, 1, 2, 3)
 private val SOMMER = setOf(6, 7, 8)
 
 /** Reihenfolge = Rang: Saisonales zuerst. */
 val IDEEN = listOf(
     Idee("Eislaufen gehen", "Eissaison: Dezember bis März", Kategorie.EIS, 9, 21, WINTER),
     Idee("Baden gehen", "Sommer und warm genug fürs Wasser", Kategorie.BADEN, 9, 19, SOMMER),
+    Idee("Heute los", "Veranstaltung in Berlin", Kategorie.TERMIN, 9, 22),
     Idee("Frühstücken", "Guter Start in den Tag", Kategorie.CAFE, 6, 11),
     Idee("Mittag essen", "Zeit für eine warme Mahlzeit", Kategorie.RESTAURANT, 11, 14),
     Idee("Kaffee und Kuchen", "Nachmittagspause", Kategorie.CAFE, 14, 17),
@@ -42,10 +43,6 @@ val IDEEN = listOf(
     Idee("Schnell zum Späti", "Getränk oder Snack auf die Hand", Kategorie.SPAETI, 19, 6),
 )
 
-/** Eissaison, aber gerade nicht die Uhrzeit dafür. */
-fun eislaufenSpaeter(jetzt: LocalDateTime) =
-    jetzt.monthValue in WINTER && IDEEN.none { it.kategorie == Kategorie.EIS && it.passt(jetzt) }
-
 data class Vorschlag(val idee: Idee, val ort: Ort?, val entfernung: Double?)
 
 /** So viel weiter darf ein sicher offener Ort weg sein als einer mit unbekannten Zeiten. */
@@ -54,12 +51,8 @@ private const val VORTEIL_OFFEN = 2000.0
 /** Passende Ideen, je mit dem nächsten Ort. */
 fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime): List<Vorschlag> =
     IDEEN.filter { it.passt(jetzt) }.map { idee ->
-        val auswahl = orte.filter { it.kategorie == idee.kategorie }.mapNotNull { o ->
-            val nachteil = when (o.status(jetzt)) {
-                Status.OFFEN -> 0.0
-                Status.UNBEKANNT -> VORTEIL_OFFEN
-                Status.ZU -> return@mapNotNull null
-            }
+        val auswahl = orte.filter { it.kategorie == idee.kategorie && it.lohntJetzt(jetzt) }.map { o ->
+            val nachteil = if (o.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN
             Triple(o, nachteil, hier?.let { entfernung(it, o.punkt) })
         }
         val bester = auswahl.minByOrNull { it.second + (it.third ?: 0.0) }
@@ -69,18 +62,29 @@ fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime): List<Vorsc
 data class Treffer(val ort: Ort, val entfernung: Double, val richtung: Double)
 
 data class Filter(
-    val kategorie: Kategorie? = null,
-    val maxMeter: Int? = null,
+    val schild: Schild = Schild.JETZT,
     val nurOffen: Boolean = false,
 )
 
-/** Gefiltert und nach Entfernung sortiert. "Jetzt geöffnet" lässt unbekannte Zeiten weg. */
-fun filtern(orte: List<Ort>, hier: Punkt, f: Filter, jetzt: LocalDateTime): List<Treffer> = orte
-    .filter { f.kategorie == null || it.kategorie == f.kategorie }
+/** Gefiltert und nach Entfernung sortiert. "Nur offene" lässt unbekannte Zeiten weg. */
+fun filtern(orte: List<Ort>, hier: Punkt, f: Filter, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Treffer> = orte
+    .filter {
+        when (f.schild) {
+            Schild.GEMERKT -> it.id in gemerkt
+            Schild.HEUTE -> it.kategorie == Kategorie.TERMIN && it.status(jetzt) != Status.ZU
+            Schild.JETZT -> it.termine.isEmpty() || it.lohntJetzt(jetzt)
+            else -> it.kategorie in f.schild.kategorien
+        }
+    }
     .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-    .filter { f.maxMeter == null || it.entfernung <= f.maxMeter }
     .filter { !f.nurOffen || it.ort.status(jetzt) == Status.OFFEN }
-    .sortedBy { it.entfernung }
+    // Bei Veranstaltungen zählt erst der Tag, dann der Weg. Laufendes gilt als heute.
+    .sortedWith(
+        compareBy(
+            { if (f.schild == Schild.HEUTE) maxOf(it.ort.naechsterTermin(jetzt)!!.von.toLocalDate(), jetzt.toLocalDate()) else null },
+            { it.entfernung },
+        ),
+    )
 
 /**
  * Andere Orte ungefähr in Richtung des Ziels, höchstens etwas weiter weg als das Ziel.
@@ -92,7 +96,7 @@ fun aufDemWeg(orte: List<Ort>, hier: Punkt, ziel: Ort, jetzt: LocalDateTime, anz
     return orte.asSequence()
         .filter { it.id != ziel.id }
         .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-        .filter { it.entfernung <= grenze && gleicheRichtung(kurs, it.richtung) && it.ort.status(jetzt) != Status.ZU }
+        .filter { it.entfernung <= grenze && gleicheRichtung(kurs, it.richtung) && it.ort.lohntJetzt(jetzt) }
         .sortedBy { it.entfernung }
         .distinctBy { it.ort.kategorie }
         .sortedBy { it.ort.kategorie == ziel.kategorie }

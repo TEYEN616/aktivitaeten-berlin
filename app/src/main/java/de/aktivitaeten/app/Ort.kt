@@ -5,17 +5,36 @@ import java.time.LocalDateTime
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Kategorie(val titel: String, val farbe: Long) {
-    SPAETI("Späti", 0xFFE0A100),
-    BAR("Bar", 0xFFB5489A),
-    RESTAURANT("Restaurant", 0xFFD9482B),
-    IMBISS("Imbiss", 0xFFE8752A),
-    CAFE("Café", 0xFF9A6A45),
-    EIS("Eislaufen", 0xFF2E8FC9),
-    KULTUR("Kultur", 0xFF6B5BD0),
-    NATUR("Natur", 0xFF3C9455),
-    SPASS("Spiel & Sauna", 0xFF1E9C98),
-    BADEN("Baden", 0xFF2F6FD6),
+enum class Kategorie(val titel: String) {
+    SPAETI("Späti"), BAR("Bar"), RESTAURANT("Restaurant"), IMBISS("Imbiss"), CAFE("Café"), EIS("Eislaufen"),
+    KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel & Sauna"), BADEN("Baden"), TERMIN("Veranstaltung");
+
+    val schild get() = Schild.entries.first { this in it.kategorien }
+}
+
+/** Ein Schild füllt den ganzen Bildschirm mit seiner Farbe. Ohne Kategorien: zeigt Orte aller Arten. */
+enum class Schild(val titel: String, val farbe: Long, val schrift: Long, vararg val kategorien: Kategorie) {
+    JETZT("Passt jetzt", 0xFF14213D, 0xFFFFFFFF),
+    HEUTE("Heute los", 0xFF1743D1, 0xFFFFFFFF, Kategorie.TERMIN),
+    SPAETI("Späti", 0xFFFFC400, 0xFF241C00, Kategorie.SPAETI),
+    BAR("Bar", 0xFF5B1A4E, 0xFFFFD9F3, Kategorie.BAR),
+    ESSEN("Essen", 0xFFD0301A, 0xFFFFFFFF, Kategorie.RESTAURANT, Kategorie.IMBISS),
+    CAFE("Café", 0xFF7A3E1D, 0xFFFFE9D6, Kategorie.CAFE),
+    GEMERKT("Gemerkt", 0xFF0A6B49, 0xFFE2FFF2),
+    EIS("Eislaufen", 0xFF5CC8F5, 0xFF00263A, Kategorie.EIS),
+    BADEN("Baden", 0xFF00707F, 0xFFFFFFFF, Kategorie.BADEN),
+    KULTUR("Kultur", 0xFF4A2A9C, 0xFFEFE7FF, Kategorie.KULTUR),
+    NATUR("Natur", 0xFFA8D86B, 0xFF17300A, Kategorie.NATUR),
+    SPASS("Spiel & Sauna", 0xFFFF7A1A, 0xFF2B1100, Kategorie.SPASS),
+}
+
+/** Eislaufen und Baden nur, wenn die Jahreszeit passt. */
+fun schilder(monat: Int) = Schild.entries.filter {
+    when (it) {
+        Schild.EIS -> monat in WINTER
+        Schild.BADEN -> monat in 5..9
+        else -> true
+    }
 }
 
 /** Nur bei den recherchierten Eisbahnen gesetzt. */
@@ -39,6 +58,9 @@ data class Ort(
     val saison: Saison? = null,
     /** Biergärten: Die eingetragenen Zeiten gelten meist nur im Sommer. */
     val nurSommer: Boolean = false,
+    /** Nur bei Veranstaltungen gesetzt. */
+    val termine: List<Termin> = emptyList(),
+    val info: String? = null,
 ) {
     private val oeffnung by lazy { Oeffnungszeiten.lesen(zeiten) }
 
@@ -66,9 +88,17 @@ data class Ort(
 
     fun status(jetzt: LocalDateTime): Status {
         val tag = jetzt.toLocalDate()
+        // Veranstaltung: OFFEN = heute noch, UNBEKANNT = erst an einem späteren Tag.
+        if (termine.isNotEmpty()) {
+            val t = naechsterTermin(jetzt) ?: return Status.ZU
+            return if (t.von.toLocalDate() <= tag) Status.OFFEN else Status.UNBEKANNT
+        }
         if (saisonZu(tag)) return Status.ZU
         return zeitenAm(tag)?.status(jetzt) ?: Status.UNBEKANNT
     }
+
+    /** Kann man jetzt hin? Unbekannte Öffnungszeiten zählen mit, Veranstaltungen anderer Tage nicht. */
+    fun lohntJetzt(jetzt: LocalDateTime) = if (termine.isEmpty()) status(jetzt) != Status.ZU else status(jetzt) == Status.OFFEN
 
     fun heuteText(tag: LocalDate): String {
         val s = saison
@@ -161,5 +191,5 @@ fun zusammenfuehren(osm: List<Ort>, eisbahnen: List<Ort>): List<Ort> =
         o.kategorie != Kategorie.EIS || eisbahnen.none { entfernung(it.punkt, o.punkt) < 300 }
     }
 
-private fun JSONArray.objekte() = (0 until length()).map(::getJSONObject)
-private fun JSONObject.text(k: String): String? = if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }
+fun JSONArray.objekte() = (0 until length()).map(::getJSONObject)
+fun JSONObject.text(k: String): String? = if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }

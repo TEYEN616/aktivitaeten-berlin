@@ -65,7 +65,7 @@ class LogikTest {
         )
         val t = zeit("2026-11-18T12:00")
         assertEquals("cafe", filtern(orte, mitte, Filter(), t).first().ort.id)
-        assertEquals(listOf("offen"), filtern(orte, mitte, Filter(Kategorie.BAR, 1000, true), t).map { it.ort.id })
+        assertEquals(listOf("offen", "weit"), filtern(orte, mitte, Filter(Schild.BAR, true), t).map { it.ort.id })
     }
 
     @Test fun oeffnungszeiten() {
@@ -139,8 +139,6 @@ class LogikTest {
         val b = ort("b", Kategorie.BAR, 52.5, 13.4, "Mo-Su 12:00-22:00").copy(nurSommer = true)
         assertEquals(Status.UNBEKANNT, b.status(zeit("2026-12-24T14:00")))
         assertEquals(Status.OFFEN, b.status(zeit("2027-07-14T14:00")))
-        assertTrue(eislaufenSpaeter(zeit("2026-12-24T22:00")))
-        assertFalse(eislaufenSpaeter(zeit("2026-12-24T12:00")))
     }
 
     @Test fun recherchierteEisbahnen() {
@@ -184,5 +182,72 @@ class LogikTest {
         assertNull(orte[0].link)
         val bahn = Ort("eis/x", "x", Kategorie.EIS, Punkt(52.501, 13.4))
         assertEquals(listOf("eis/x", "N1", "N4"), zusammenfuehren(orte, listOf(bahn)).map { it.id })
+    }
+
+    @Test fun schilderNachJahreszeit() {
+        assertTrue(Schild.EIS in schilder(12) && Schild.BADEN !in schilder(12))
+        assertTrue(Schild.EIS !in schilder(7) && Schild.BADEN in schilder(7))
+        for (k in Kategorie.entries) k.schild
+    }
+
+    private fun j(s: String) = org.json.JSONObject(s)
+
+    @Test fun kulturdaten() {
+        fun termin(a: String, tag: String, von: String, bis: String, status: String = "event.scheduled") = j(
+            """{"schedule":{"startDate":"$tag","endDate":"$tag","startTime":"$von","endTime":"$bis"},"scheduleStatus":"$status",
+            "attractions":[{"referenceId":"$a"}],"locations":[{"referenceId":"L"}]}""",
+        )
+        fun angebot(id: String, vararg tags: String) = j(
+            """{"identifier":"$id","title":{"de":"Konzert ........ $id"},"website":"www.x.de","tags":[${tags.joinToString { "\"attraction.category.$it\"" }}]}""",
+        )
+        val staette = j("""{"identifier":"L","title":{"de":"Saal "},"address":{"streetAddress":"Weg 1","postalCode":"10115"}}""")
+        val orte = kulturdatenLesen(
+            listOf(
+                termin("M", "2026-12-28", "19:00:00", "21:30:00"), termin("M", "2026-12-27", "18:00:00", "00:00:00"),
+                termin("K", "2026-12-28", "10:00:00", "11:00:00"), termin("B", "2026-12-28", "10:00:00", "11:00:00"),
+                termin("X", "2026-12-28", "10:00:00", "11:00:00", "event.cancelled"),
+            ),
+            listOf(angebot("M", "Music"), angebot("K", "Music", "Children"), angebot("B", "Politics"), angebot("X", "Music")),
+            listOf(staette),
+        )
+        val m = orte.single()
+        assertEquals("Weg 1, 10115 Berlin", m.adresse)
+        assertEquals("Konzert M", m.ort.name)
+        assertEquals("https://www.x.de", m.ort.link)
+        fun pruefe(s: String, status: Status, text: String) {
+            assertEquals(s, status, m.ort.status(zeit(s)))
+            assertEquals(text, terminText(m.ort, zeit(s)))
+        }
+        pruefe("2026-12-25T12:00", Status.UNBEKANNT, "am 27.12. um 18 Uhr")
+        pruefe("2026-12-26T12:00", Status.UNBEKANNT, "morgen um 18 Uhr")
+        pruefe("2026-12-27T12:00", Status.OFFEN, "beginnt um 18 Uhr")
+        pruefe("2026-12-27T19:00", Status.OFFEN, "seit 18 Uhr")
+        pruefe("2026-12-28T20:00", Status.OFFEN, "läuft bis 21:30 Uhr")
+        pruefe("2026-12-28T22:00", Status.ZU, "vorbei")
+        assertEquals(m.ort, ortLesen(j(ortSchreiben(m.ort).toString())))
+    }
+
+    @Test fun festeMitMehrerenWochenenden() {
+        val json = """{"index":[
+            {"id":1,"name":"Markt","strasse":"Platz","plz_ort":"10178","von":"19.12.2026\n26.12.2026","bis":"20.12.2026\n27.12.2026","oeffnungszeiten":"12-20 Uhr"},
+            {"id":2,"bezeichnung":"Dauerlauf","strasse":"Platz","plz":"1","von":"08.05.2026","bis":"10.05.2029"},
+            {"id":3,"name":"Ohne Datum","strasse":"Platz","plz_ort":"1","von":"","bis":""}]}"""
+        val o = festeLesen(json, "wm", LocalDate.of(2026, 12, 24)).single().ort
+        assertEquals("wm/1", o.id)
+        assertEquals(2, o.termine.size)
+        assertEquals("heute, Uhrzeit unbekannt", terminText(o, zeit("2026-12-26T21:00")))
+        assertEquals("morgen", terminText(o, zeit("2026-12-26T22:30")))
+        assertEquals(Status.UNBEKANNT, o.status(zeit("2026-12-26T22:30")))
+        assertEquals(Status.ZU, o.status(zeit("2026-12-27T22:30")))
+    }
+
+    @Test fun veranstaltungenErstNachTagDannNachWeg() {
+        fun t(id: String, lat: Double, tag: String) = ort(id, Kategorie.TERMIN, lat, 13.405)
+            .copy(termine = listOf(Termin(zeit("${tag}T18:00"), zeit("${tag}T20:00"))))
+        val orte = listOf(t("morgen-nah", 52.521, "2026-12-26"), t("heute-weit", 52.6, "2026-12-25"), t("vorbei", 52.52, "2026-12-24"))
+        val jetzt = zeit("2026-12-25T12:00")
+        assertEquals(listOf("heute-weit", "morgen-nah"), filtern(orte, mitte, Filter(Schild.HEUTE), jetzt).map { it.ort.id })
+        assertEquals(listOf("heute-weit"), filtern(orte, mitte, Filter(), jetzt).map { it.ort.id })
+        assertEquals(listOf("vorbei"), filtern(orte, mitte, Filter(Schild.GEMERKT), jetzt, setOf("vorbei")).map { it.ort.id })
     }
 }

@@ -34,12 +34,10 @@ class Ortsdaten(private val context: Context) {
         for (pause in listOf(0L, 8_000L, 20_000L)) {
             delay(pause)
             try {
-                val json = abrufen(abfrage(mitte))
+                val json = http(SERVER, "data=" + URLEncoder.encode(abfrage(mitte), "UTF-8"), "application/x-www-form-urlencoded")
                 val orte = osmLesen(json).ifEmpty { throw IOException("Keine Orte erhalten") }
                 val stand = System.currentTimeMillis()
-                val neu = File(datei.path + ".neu")
-                neu.writeText("${mitte.lat};${mitte.lon};$stand\n$json")
-                if (!neu.renameTo(datei)) throw IOException("Speichern fehlgeschlagen")
+                sicherSchreiben(datei, "${mitte.lat};${mitte.lon};$stand\n$json")
                 return@withContext Bereich(mitte, stand, orte)
             } catch (e: IOException) {
                 fehler = e
@@ -48,22 +46,6 @@ class Ortsdaten(private val context: Context) {
             }
         }
         throw fehler!!
-    }
-
-    private fun abrufen(abfrage: String): String {
-        val c = URL(SERVER).openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = "POST"
-            c.doOutput = true
-            c.connectTimeout = 15_000
-            c.readTimeout = 60_000
-            c.setRequestProperty("User-Agent", "AktivitaetenApp/0.1 (private Android app, single user)")
-            c.outputStream.use { it.write(("data=" + URLEncoder.encode(abfrage, "UTF-8")).toByteArray()) }
-            if (c.responseCode != 200) throw IOException("Ortsdienst antwortet mit ${c.responseCode}")
-            return c.inputStream.use { it.reader().readText() }
-        } finally {
-            c.disconnect()
-        }
     }
 
     companion object {
@@ -91,4 +73,31 @@ OR tags->>'leisure' IN ('park','nature_reserve','swimming_area','water_park','bo
 OR tags->>'natural' = 'beach')))"""
         }
     }
+}
+
+/** GET, oder POST mit [inhalt]. */
+fun http(adresse: String, inhalt: String? = null, art: String? = null): String {
+    val c = URL(adresse).openConnection() as HttpURLConnection
+    try {
+        c.connectTimeout = 15_000
+        c.readTimeout = 60_000
+        c.setRequestProperty("User-Agent", "AktivitaetenApp/0.2 (private Android app, single user)")
+        if (inhalt != null) {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", art)
+            c.outputStream.use { it.write(inhalt.toByteArray()) }
+        }
+        if (c.responseCode != 200) throw IOException("${c.url.host} antwortet mit ${c.responseCode}")
+        return c.inputStream.use { it.reader().readText() }
+    } finally {
+        c.disconnect()
+    }
+}
+
+/** Erst eine vollständige neue Datei ersetzt die alte. */
+fun sicherSchreiben(datei: File, text: String) {
+    val neu = File(datei.path + ".neu")
+    neu.writeText(text)
+    if (!neu.renameTo(datei)) throw IOException("Speichern fehlgeschlagen")
 }

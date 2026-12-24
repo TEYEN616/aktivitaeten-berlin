@@ -11,6 +11,9 @@ import android.location.LocationManager
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.util.Log
+import java.io.IOException
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +26,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 
 /** [index]: der wievielte nächste Ort. [ort]: fest gewähltes Ziel, [geheim] bei "Auf gut Glück". */
 data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val geheim: Boolean = false)
@@ -34,26 +39,46 @@ data class Ansicht(
     val hier: Punkt? = null,
     val filter: Filter = Filter(),
     val treffer: List<Treffer> = emptyList(),
-    val vorschlaege: List<Vorschlag> = emptyList(),
     val ziel: Treffer? = null,
     val geheim: Boolean = false,
     val aufDemWeg: List<Treffer> = emptyList(),
-)
+    val gemerkt: Set<String> = emptySet(),
+    /** Beim Schild "Passt jetzt": die Idee zum gezeigten Ziel. */
+    val idee: Idee? = null,
+    /** Ziel von Hand oder per Glück gewählt: Dann zählt seine Art, nicht das Schild in der Leiste. */
+    val gewaehlt: Boolean = false,
+) {
+    /** Farbe des Bildschirms. Eine Überraschung verrät auch ihre Art nicht. */
+    val farbschild get() = when {
+        geheim -> Schild.JETZT
+        gewaehlt || filter.schild == Schild.JETZT -> ziel?.ort?.kategorie?.schild ?: Schild.JETZT
+        else -> filter.schild
+    }
+}
 
-data class Ladestand(val laedt: Boolean = false, val stand: Long? = null, val fehler: Boolean = false)
+data class Ladestand(val laedt: Boolean = false, val stand: Long? = null, val fehler: Boolean = false, val termineLaden: Boolean = false)
 
 private const val WOCHE = 7 * 24 * 60 * 60 * 1000L
 
 class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private val daten = Ortsdaten(app)
+    private val veranstaltungen = Veranstaltungen(app)
+    private val merkliste = Merkliste(app)
     private val ortung = app.getSystemService(LocationManager::class.java)
     private var eisbahnen = emptyList<Ort>()
     private var bereich: Bereich? = null
     private var letzterVersuch = 0L
+    private var termine = emptyList<Ort>()
+    private var termineVom: LocalDate? = null
+    private var termineVersuch = 0L
     private var bereit = false
+
+    /** Einer nach dem anderen, damit die Merkliste immer im letzten Stand gespeichert wird. */
+    private val schreiber = Dispatchers.IO.limitedParallelism(1)
 
     val hier = MutableStateFlow<Location?>(null)
     private val orte = MutableStateFlow<List<Ort>>(emptyList())
+    private val gemerkt = MutableStateFlow<List<Ort>>(emptyList())
     private val filter = MutableStateFlow(Filter())
     private val zielwahl = MutableStateFlow(Zielwahl())
     val laden = MutableStateFlow(Ladestand())
@@ -65,8 +90,8 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
 
     private val uhr = flow { while (true) { emit(LocalDateTime.now()); delay(30_000) } }
 
-    val ansicht = combine(orte, hier, filter, zielwahl, uhr) { orte, ort, filter, wahl, jetzt ->
-        rechnen(orte, ort?.let { Punkt(it.latitude, it.longitude) }, filter, wahl, jetzt)
+    val ansicht = combine(combine(orte, gemerkt, ::Pair), hier, filter, zielwahl, uhr) { (orte, gemerkt), ort, filter, wahl, jetzt ->
+        rechnen(orte, gemerkt, ort?.let { Punkt(it.latitude, it.longitude) }, filter, wahl, jetzt)
     }.conflate().flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Ansicht())
 
     init {
@@ -74,16 +99,19 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
             withContext(Dispatchers.IO) {
                 eisbahnen = daten.eisbahnen()
                 bereich = daten.gespeichert()
+                veranstaltungen.gespeichert()?.let { (tag, liste) -> termineVom = tag; termine = liste }
+                gemerkt.value = merkliste.lesen()
             }
             bereit = true
             laden.update { it.copy(stand = bereich?.stand) }
             zusammenstellen()
             autoLaden()
+            termineAktualisieren()
         }
     }
 
     private suspend fun zusammenstellen() = withContext(Dispatchers.Default) {
-        orte.value = zusammenfuehren(bereich?.orte.orEmpty(), eisbahnen)
+        orte.value = zusammenfuehren(bereich?.orte.orEmpty(), eisbahnen) + termine
     }
 
     private fun darfOrten() = listOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION).any {
@@ -93,6 +121,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     /** Nur solange die App sichtbar ist. */
     @SuppressLint("MissingPermission")
     fun ortungStarten() {
+        if (bereit) termineAktualisieren()
         erlaubt.value = darfOrten()
         if (!erlaubt.value) return
         val quellen = ortung.allProviders
@@ -120,7 +149,30 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         if (bereit && noetig && gewartet) aktualisieren()
     }
 
-    fun aktualisieren() {
+    /** Einmal am Tag; nach einem Fehlschlag frühestens nach 10 Minuten wieder, außer auf Wunsch. */
+    private fun termineAktualisieren(sofort: Boolean = false) {
+        val heute = LocalDate.now()
+        val gewartet = termineVersuch == 0L || SystemClock.elapsedRealtime() - termineVersuch > 10 * 60_000
+        if (laden.value.termineLaden || !sofort && (termineVom == heute || !gewartet)) return
+        termineVersuch = SystemClock.elapsedRealtime()
+        laden.update { it.copy(termineLaden = true) }
+        viewModelScope.launch {
+            try {
+                termine = veranstaltungen.laden(heute)
+                termineVom = heute
+                zusammenstellen()
+            } catch (e: IOException) {
+                Log.w("Termine", e)
+            } catch (e: JSONException) {
+                Log.w("Termine", e)
+            } finally {
+                laden.update { it.copy(termineLaden = false) }
+            }
+        }
+    }
+
+    fun aktualisieren(vonHand: Boolean = false) {
+        if (vonHand) termineAktualisieren(sofort = true)
         val p = hier.value?.let { Punkt(it.latitude, it.longitude) } ?: return
         if (laden.value.laedt) return
         letzterVersuch = SystemClock.elapsedRealtime()
@@ -128,18 +180,21 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         viewModelScope.launch {
             val neu = runCatching { daten.laden(p) }.getOrNull()
             if (neu != null) { bereich = neu; zusammenstellen() }
-            laden.value = Ladestand(false, bereich?.stand, neu == null)
+            laden.update { it.copy(laedt = false, stand = bereich?.stand, fehler = neu == null) }
         }
     }
 
-    fun kategorieWaehlen(k: Kategorie?) {
-        filter.update { it.copy(kategorie = k) }
+    fun schildWaehlen(s: Schild) {
+        filter.update { it.copy(schild = s) }
         zielwahl.value = Zielwahl()
     }
 
-    fun filterAendern(f: Filter) {
-        filter.value = f
-        zielwahl.value = Zielwahl()
+    fun nurOffeneUmschalten() = filter.update { it.copy(nurOffen = !it.nurOffen) }
+
+    fun merken(o: Ort) {
+        if (!bereit) return
+        val neu = gemerkt.updateAndGet { alt -> if (alt.any { it.id == o.id }) alt.filter { it.id != o.id } else alt + o }
+        viewModelScope.launch(schreiber) { merkliste.schreiben(neu) }
     }
 
     fun zielSetzen(o: Ort) { zielwahl.value = Zielwahl(ort = o) }
@@ -148,25 +203,34 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
 
     fun aufGutGlueck() {
         val a = ansicht.value
-        val grenze = a.filter.maxMeter?.toDouble() ?: 3000.0
-        val auswahl = a.treffer.filter { it.ort.status(a.jetzt) != Status.ZU && it.ort.id != a.ziel?.ort?.id && it.ort.name != OHNE_NAMEN }
-            .let { alle -> alle.filter { it.entfernung in 100.0..grenze }.ifEmpty { alle.take(5) } }
+        val auswahl = a.treffer.filter { it.ort.lohntJetzt(a.jetzt) && it.ort.id != a.ziel?.ort?.id && it.ort.name != OHNE_NAMEN }
+            .let { alle -> alle.filter { it.entfernung in 100.0..3000.0 }.ifEmpty { alle.take(5) } }
         // Erst die Art, dann der Ort, sonst gewinnen fast immer Restaurants.
         val gruppe = auswahl.groupBy { it.ort.kategorie }.values.randomOrNull(Random) ?: return
         zielwahl.value = Zielwahl(ort = gruppe.random().ort, geheim = true)
     }
 }
 
-private fun rechnen(orte: List<Ort>, hier: Punkt?, filter: Filter, wahl: Zielwahl, jetzt: LocalDateTime): Ansicht {
-    val ideen = vorschlaege(orte, hier, jetzt)
-    if (hier == null) return Ansicht(jetzt, null, filter, vorschlaege = ideen)
-    val treffer = filtern(orte, hier, filter, jetzt)
+private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: Filter, wahl: Zielwahl, jetzt: LocalDateTime): Ansicht {
+    val merker = gemerkt.mapTo(HashSet()) { it.id }
+    if (hier == null) return Ansicht(jetzt, null, filter, gemerkt = merker)
+    // Gemerktes bleibt da, auch wenn es außerhalb des geladenen Bereichs liegt.
+    val bekannt = alle.mapTo(HashSet()) { it.id }
+    val orte = alle + gemerkt.filter { it.id !in bekannt }
+    fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
+    val treffer = filtern(orte, hier, filter, jetzt, merker)
+    var idee: Idee? = null
     val ziel = if (wahl.ort != null) {
-        Treffer(wahl.ort, entfernung(hier, wahl.ort.punkt), richtung(hier, wahl.ort.punkt))
+        treffer(wahl.ort)
+    } else if (filter.schild == Schild.JETZT) {
+        val ideen = vorschlaege(orte, hier, jetzt).filter { it.ort != null }
+        ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { idee = it.idee; treffer(it.ort!!) }
     } else {
-        val moeglich = treffer.asSequence().filter { it.ort.status(jetzt) != Status.ZU }.take(20).toList()
-        if (moeglich.isEmpty()) null else moeglich[wahl.index % moeglich.size]
+        // "Nur offene" gehört zur Karte; hier hat Offenes ohnehin Vorrang.
+        val passend = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
+        val moeglich = passend.asSequence().filter { it.ort.status(jetzt) != Status.ZU }.take(20).toList().ifEmpty { passend.take(20) }
+        moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt) }.orEmpty()
-    return Ansicht(jetzt, hier, filter, treffer, ideen, ziel, wahl.geheim, weg)
+    return Ansicht(jetzt, hier, filter, treffer, ziel, wahl.geheim, weg, merker, idee, wahl.ort != null)
 }
