@@ -64,16 +64,21 @@ import kotlinx.coroutines.launch
 /** [orte]: die Auswahl, aus der das Los zieht. */
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
-/** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu die Merkliste. */
+/** So weit darf ein gemerkter Ort weg sein, damit ihn das Rad zieht: einmal quer durch die Stadt, nicht bis Paris. */
+private const val RADIUS_GEMERKT = 35_000.0
+
+/** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu Passendes von der Merkliste. */
 fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> {
     fun auswahl(passt: (Ort) -> Boolean) = orte
         .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
         .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
         .sortedBy { it.entfernung + if (it.ort.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN }
-    val ideen = IDEEN.filter { it.passt(jetzt) }
+    val passend = IDEEN.filter { it.passt(jetzt) }
+    val arten = passend.map { it.kategorie }
+    val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
         .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl { it.kategorie == idee.kategorie }.take(8)) }
-    return (ideen.take(7) + Radfeld("Von deiner Merkliste", Schild.GEMERKT, auswahl { it.id in gemerkt })).filter { it.orte.isNotEmpty() }
+    return (ideen.take(7) + Radfeld("Von deiner Merkliste", Schild.GEMERKT, auswahl { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT })).filter { it.orte.isNotEmpty() }
 }
 
 /** Nachts passt wenig: Dann kommen die Felder mehrfach vor, damit es ein Rad bleibt. */

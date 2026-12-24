@@ -262,7 +262,11 @@ class LogikTest {
         assertEquals(listOf(Schild.BAR), felder("2027-01-13T23:00"))
         assertEquals(listOf(Schild.EIS, Schild.BAR), felder("2027-01-13T19:00"))
         assertEquals(listOf(Schild.BAR), felder("2027-07-14T19:00"))
-        assertEquals(listOf(Schild.BAR, Schild.GEMERKT), felder("2027-01-13T23:00", setOf("bahn", "zu")))
+        // Gemerktes muss auch zur Uhrzeit passen, offen und erreichbar sein.
+        assertEquals(listOf(Schild.BAR), felder("2027-01-13T23:00", setOf("bahn", "zu")))
+        assertEquals(listOf(Schild.BAR, Schild.GEMERKT), felder("2027-01-13T23:00", setOf("bar")))
+        val paris = ort("paris", Kategorie.BAR, 48.86, 2.35, "24/7")
+        assertEquals(listOf(Schild.BAR), radfelder(listOf(paris), setOf("paris"), mitte, zeit("2027-01-13T23:00")).map { it.schild })
         val eins = radfelder(orte, emptySet(), mitte, zeit("2027-01-13T19:00"))
         assertEquals(6, radFuellen(eins).size)
         assertTrue(radFuellen(emptyList()).isEmpty())

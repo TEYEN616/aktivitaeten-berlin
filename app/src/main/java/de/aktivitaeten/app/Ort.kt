@@ -7,7 +7,10 @@ import org.json.JSONObject
 
 enum class Kategorie(val titel: String) {
     SPAETI("Späti"), BAR("Bar"), RESTAURANT("Restaurant"), IMBISS("Imbiss"), CAFE("Café"), EIS("Eislaufen"),
-    KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel & Sauna"), BADEN("Baden"), TERMIN("Veranstaltung");
+    KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel & Sauna"), BADEN("Baden"), TERMIN("Veranstaltung"),
+
+    /** Nur aus der Merkliste: Adressen, Graffitis, Läden und Ähnliches. */
+    ANDERES("Gemerkter Ort");
 
     val schild get() = Schild.entries.first { this in it.kategorien }
 }
@@ -20,7 +23,7 @@ enum class Schild(val titel: String, val farbe: Long, val schrift: Long, vararg 
     BAR("Bar", 0xFF5B1A4E, 0xFFFFD9F3, Kategorie.BAR),
     ESSEN("Essen", 0xFFD0301A, 0xFFFFFFFF, Kategorie.RESTAURANT, Kategorie.IMBISS),
     CAFE("Café", 0xFF7A3E1D, 0xFFFFE9D6, Kategorie.CAFE),
-    GEMERKT("Gemerkt", 0xFF0A6B49, 0xFFE2FFF2),
+    GEMERKT("Gemerkt", 0xFF0A6B49, 0xFFE2FFF2, Kategorie.ANDERES),
     EIS("Eislaufen", 0xFF5CC8F5, 0xFF00263A, Kategorie.EIS),
     BADEN("Baden", 0xFF00707F, 0xFFFFFFFF, Kategorie.BADEN),
     KULTUR("Kultur", 0xFF4A2A9C, 0xFFEFE7FF, Kategorie.KULTUR),
