@@ -56,14 +56,16 @@ import java.time.format.DateTimeFormatter
 val Signal = Color(0xFFFF6B4A)
 
 private val Hell = lightColorScheme(
-    primary = Color(0xFF14506F), onPrimary = Color.White,
+    primary = Color(0xFF14506F), onPrimary = Color.White, secondary = Color(0xFF14506F),
+    primaryContainer = Color(0xFF14506F), onPrimaryContainer = Color.White,
     secondaryContainer = Color(0xFFD3E5EF), onSecondaryContainer = Color(0xFF0E2A3B),
     background = Color(0xFFF4F6F8), onBackground = Color(0xFF12202A),
     surface = Color(0xFFF4F6F8), onSurface = Color(0xFF12202A), onSurfaceVariant = Color(0xFF4C5D69),
     surfaceContainer = Color.White, surfaceContainerLow = Color.White, outline = Color(0xFF9AA9B3),
 )
 private val Dunkel = darkColorScheme(
-    primary = Color(0xFF8CC6E4), onPrimary = Color(0xFF062838),
+    primary = Color(0xFF8CC6E4), onPrimary = Color(0xFF062838), secondary = Color(0xFF8CC6E4),
+    primaryContainer = Color(0xFF8CC6E4), onPrimaryContainer = Color(0xFF062838),
     secondaryContainer = Color(0xFF244456), onSecondaryContainer = Color(0xFFD6EAF5),
     background = Color(0xFF0E1922), onBackground = Color(0xFFE6EDF2),
     surface = Color(0xFF0E1922), onSurface = Color(0xFFE6EDF2), onSurfaceVariant = Color(0xFFA3B5C1),
@@ -178,11 +180,11 @@ fun DatenZeile(l: Ladestand, hierBekannt: Boolean, aktualisieren: () -> Unit) {
         zeit != null -> "Orte vom $zeit"
         else -> "Bisher nur die Eisbahnen geladen"
     }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "Daten © OpenStreetMap-Mitwirkende (ODbL)",
+                "Daten © OpenStreetMap, ODbL",
                 Modifier.clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
             )

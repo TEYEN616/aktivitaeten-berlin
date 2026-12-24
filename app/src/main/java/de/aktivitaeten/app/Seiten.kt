@@ -119,6 +119,13 @@ fun JetztSeite(
                 }
             }
         }
+        if (eislaufenSpaeter(a.jetzt)) item {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Punktfarbe(Kategorie.EIS, 14)
+                Text("Eislaufen: am Tag wieder, Saison bis März", Modifier.weight(1f).padding(horizontal = 10.dp))
+                TextButton({ alle(Kategorie.EIS) }) { Text("Eisbahnen") }
+            }
+        }
         item { DatenZeile(laden, a.hier != null, modell::aktualisieren) }
     }
 }
@@ -166,7 +173,7 @@ fun KompassSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boole
                 item { Zielanzeige(modell, a, ziel) }
                 if (a.aufDemWeg.isNotEmpty()) item {
                     Text(
-                        "Auf dem Weg nach ${himmelsrichtung(ziel.richtung)}",
+                        "Auf dem Weg Richtung ${himmelsrichtung(ziel.richtung)}",
                         Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -203,7 +210,9 @@ private fun Zielanzeige(modell: AppModell, a: Ansicht, ziel: Treffer) {
                 )
             }
         }
+        val genau = standort?.accuracy ?: 0f
         val hinweis = when {
+            genau > 200 -> "Standort nur auf ${entfernungText(genau.toDouble())} genau: Erlaube „Genauer Standort“ oder geh ans Fenster."
             !kompass.vorhanden -> "Kein Kompasssensor: Die Nadel gilt, wenn du nach Norden schaust."
             kompass.ungenau -> "Kompass ungenau: Bewege das Handy ein paar Mal in Form einer Acht."
             else -> "Luftlinie nach ${himmelsrichtung(ziel.richtung)}. Handy flach halten."

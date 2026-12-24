@@ -127,8 +127,18 @@ class LogikTest {
             ort("offen", Kategorie.BAR, 52.53, 13.405, "24/7"),
             ort("zu", Kategorie.BAR, 52.5201, 13.405, "Mo-Su off"),
         )
-        val v = vorschlaege(orte, mitte, zeit("2026-11-18T21:00")).first { it.idee.kategorie == Kategorie.BAR }
-        assertEquals("offen", v.ort?.id)
+        fun bar(o: List<Ort>) = vorschlaege(o, mitte, zeit("2026-11-18T21:00")).first { it.idee.kategorie == Kategorie.BAR }.ort?.id
+        assertEquals("offen", bar(orte))
+        // Weit entfernt hilft "offen" nicht mehr.
+        assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
+    }
+
+    @Test fun biergartenNurImSommerSicher() {
+        val b = ort("b", Kategorie.BAR, 52.5, 13.4, "Mo-Su 12:00-22:00").copy(nurSommer = true)
+        assertEquals(Status.UNBEKANNT, b.status(zeit("2026-12-24T14:00")))
+        assertEquals(Status.OFFEN, b.status(zeit("2027-07-14T14:00")))
+        assertTrue(eislaufenSpaeter(zeit("2026-12-24T22:00")))
+        assertFalse(eislaufenSpaeter(zeit("2026-12-24T12:00")))
     }
 
     @Test fun recherchierteEisbahnen() {

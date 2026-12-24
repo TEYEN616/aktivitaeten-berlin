@@ -42,16 +42,27 @@ val IDEEN = listOf(
     Idee("Schnell zum Späti", "Getränk oder Snack auf die Hand", Kategorie.SPAETI, 19, 6),
 )
 
+/** Eissaison, aber gerade nicht die Uhrzeit dafür. */
+fun eislaufenSpaeter(jetzt: LocalDateTime) =
+    jetzt.monthValue in WINTER && IDEEN.none { it.kategorie == Kategorie.EIS && it.passt(jetzt) }
+
 data class Vorschlag(val idee: Idee, val ort: Ort?, val entfernung: Double?)
 
-/** Passende Ideen, je mit dem nächsten Ort: offene zuerst, dann solche mit unbekannten Zeiten. */
+/** So viel weiter darf ein sicher offener Ort weg sein als einer mit unbekannten Zeiten. */
+private const val VORTEIL_OFFEN = 2000.0
+
+/** Passende Ideen, je mit dem nächsten Ort. */
 fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime): List<Vorschlag> =
     IDEEN.filter { it.passt(jetzt) }.map { idee ->
         val auswahl = orte.filter { it.kategorie == idee.kategorie }.mapNotNull { o ->
-            val rang = when (o.status(jetzt)) { Status.OFFEN -> 0; Status.UNBEKANNT -> 1; Status.ZU -> return@mapNotNull null }
-            Triple(o, rang, hier?.let { entfernung(it, o.punkt) })
+            val nachteil = when (o.status(jetzt)) {
+                Status.OFFEN -> 0.0
+                Status.UNBEKANNT -> VORTEIL_OFFEN
+                Status.ZU -> return@mapNotNull null
+            }
+            Triple(o, nachteil, hier?.let { entfernung(it, o.punkt) })
         }
-        val bester = auswahl.minWithOrNull(compareBy({ it.second }, { it.third ?: 0.0 }))
+        val bester = auswahl.minByOrNull { it.second + (it.third ?: 0.0) }
         Vorschlag(idee, bester?.first, bester?.third)
     }
 

@@ -82,7 +82,7 @@ fun Karte(modell: AppModell, a: Ansicht, modifier: Modifier) {
             m.uiSettings.isRotateGesturesEnabled = false
             m.uiSettings.isTiltGesturesEnabled = false
             m.cameraPosition = modell.kamera ?: CameraPosition.Builder().target(BERLIN).zoom(10.0).build()
-            m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dunkel) "dark" else "liberty")) {
+            m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dunkel) "fiord" else "liberty")) {
                 ebenen(it, dunkel)
                 stil = it
             }

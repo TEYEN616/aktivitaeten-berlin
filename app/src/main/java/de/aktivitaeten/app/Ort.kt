@@ -37,12 +37,14 @@ data class Ort(
     val adresse: String? = null,
     val link: String? = null,
     val saison: Saison? = null,
+    /** Biergärten: Die eingetragenen Zeiten gelten meist nur im Sommer. */
+    val nurSommer: Boolean = false,
 ) {
     private val oeffnung by lazy { Oeffnungszeiten.lesen(zeiten) }
 
     /** Zeiten, die an diesem Tag gelten; null = Saison dafür nicht bekannt. */
     private fun zeitenAm(tag: LocalDate): Oeffnungszeiten? {
-        val s = saison ?: return oeffnung
+        val s = saison ?: return if (nurSommer && tag.monthValue !in 4..9) null else oeffnung
         if (!saisonBekannt(tag)) return null
         val extra = s.sonder[tag] ?: return oeffnung
         // Sonderzeiten gelten für genau diesen Tag, auch wenn er ein Feiertag ist.
@@ -129,6 +131,7 @@ fun osmLesen(json: String): List<Ort> = JSONObject(json).getJSONArray("features"
             it + nr + t.text("addr:postcode")?.let { plz -> ", $plz ${t.text("addr:city").orEmpty()}".trimEnd() }.orEmpty()
         },
         link = (t.text("website") ?: t.text("contact:website"))?.takeIf { it.startsWith("http") },
+        nurSommer = t.text("amenity") == "biergarten",
     )
 }
 
