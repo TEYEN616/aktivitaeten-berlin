@@ -23,6 +23,24 @@
 - **Heute los:** Veranstaltungen in Berlin
 - **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt nur Ideen, die gerade passen
 
+## Aufbau
+
+```mermaid
+flowchart TB
+    subgraph H["Auf dem Handy"]
+        U["Oberfläche<br/>Pfeil, Karte, Glücksrad"] <--> M["AppModell<br/>hält den Zustand"]
+        M --> L["Rechenlogik<br/>Richtung, Öffnungszeiten, Ideen"]
+        M --> O["Ortsdaten"]
+        M --> V["Veranstaltungen"]
+        M --> G[("Merkliste<br/>nur lokal")]
+    end
+    O -->|"Bereich, grob gerundet"| P["Postpass<br/>OpenStreetMap"]
+    V -->|"ohne Standort"| B["kulturdaten.berlin<br/>und berlin.de"]
+    U -->|Kartenkacheln| K["OpenFreeMap"]
+```
+
+## Bauen und Daten
+
 Der genaue Standort bleibt auf dem Handy. Bauen, Datenquellen und Regeln stehen in [docs/technik.md](docs/technik.md).
 
 <sub>Das Bild zeigt erfundene Orte.</sub>
