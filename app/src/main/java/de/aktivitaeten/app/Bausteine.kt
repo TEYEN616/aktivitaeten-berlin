@@ -1,0 +1,262 @@
+package de.aktivitaeten.app
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+val Signal = Color(0xFFFF6B4A)
+
+private val Hell = lightColorScheme(
+    primary = Color(0xFF14506F), onPrimary = Color.White,
+    secondaryContainer = Color(0xFFD3E5EF), onSecondaryContainer = Color(0xFF0E2A3B),
+    background = Color(0xFFF4F6F8), onBackground = Color(0xFF12202A),
+    surface = Color(0xFFF4F6F8), onSurface = Color(0xFF12202A), onSurfaceVariant = Color(0xFF4C5D69),
+    surfaceContainer = Color.White, surfaceContainerLow = Color.White, outline = Color(0xFF9AA9B3),
+)
+private val Dunkel = darkColorScheme(
+    primary = Color(0xFF8CC6E4), onPrimary = Color(0xFF062838),
+    secondaryContainer = Color(0xFF244456), onSecondaryContainer = Color(0xFFD6EAF5),
+    background = Color(0xFF0E1922), onBackground = Color(0xFFE6EDF2),
+    surface = Color(0xFF0E1922), onSurface = Color(0xFFE6EDF2), onSurfaceVariant = Color(0xFFA3B5C1),
+    surfaceContainer = Color(0xFF172632), surfaceContainerLow = Color(0xFF172632), outline = Color(0xFF5B6E7B),
+)
+
+@Composable
+fun AppThema(inhalt: @Composable () -> Unit) {
+    val t = Typography()
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) Dunkel else Hell,
+        typography = t.copy(
+            headlineLarge = t.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
+            titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
+            titleMedium = t.titleMedium.copy(fontWeight = FontWeight.Bold),
+        ),
+        content = inhalt,
+    )
+}
+
+@Composable
+fun Punktfarbe(k: Kategorie, groesse: Int = 12) =
+    Box(Modifier.size(groesse.dp).background(Color(k.farbe), CircleShape))
+
+fun statusText(o: Ort, jetzt: LocalDateTime) = when (o.status(jetzt)) {
+    Status.OFFEN -> "jetzt geöffnet"
+    Status.ZU -> "geschlossen"
+    Status.UNBEKANNT -> "Zeiten unbekannt"
+}
+
+@Composable
+fun statusFarbe(o: Ort, jetzt: LocalDateTime): Color = when (o.status(jetzt)) {
+    Status.OFFEN -> if (isSystemInDarkTheme()) Color(0xFF7BD39A) else Color(0xFF1C7A43)
+    Status.ZU -> if (isSystemInDarkTheme()) Color(0xFFFF9C86) else Color(0xFFB3381C)
+    Status.UNBEKANNT -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/** Art, Entfernung und "jetzt geöffnet": eine Zeile, auf Karte und Kompass gleich. */
+@Composable
+fun FilterZeile(filter: Filter, aendern: (Filter) -> Unit) {
+    var menue by remember { mutableStateOf(false) }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Box {
+                FilterChip(
+                    selected = filter.maxMeter != null,
+                    onClick = { menue = true },
+                    label = { Text(filter.maxMeter?.let { "bis ${it / 1000} km" } ?: "Entfernung") },
+                )
+                DropdownMenu(menue, { menue = false }) {
+                    for (m in listOf(null, 1000, 2000, 5000)) {
+                        DropdownMenuItem(
+                            text = { Text(m?.let { "bis ${it / 1000} km" } ?: "egal wie weit") },
+                            onClick = { aendern(filter.copy(maxMeter = m)); menue = false },
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            FilterChip(
+                selected = filter.nurOffen,
+                onClick = { aendern(filter.copy(nurOffen = !filter.nurOffen)) },
+                label = { Text("Jetzt geöffnet") },
+            )
+        }
+        items(Kategorie.entries) { k ->
+            FilterChip(
+                selected = filter.kategorie == k,
+                onClick = { aendern(filter.copy(kategorie = if (filter.kategorie == k) null else k)) },
+                leadingIcon = { Punktfarbe(k) },
+                label = { Text(k.titel) },
+            )
+        }
+    }
+}
+
+@Composable
+fun OrtZeile(t: Treffer, jetzt: LocalDateTime, klick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = klick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Punktfarbe(t.ort.kategorie)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t.ort.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${t.ort.kategorie.titel} · ${statusText(t.ort, jetzt)}",
+                style = MaterialTheme.typography.bodySmall, color = statusFarbe(t.ort, jetzt),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(entfernungText(t.entfernung), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Stand der Daten mit der vorgeschriebenen Nennung von OpenStreetMap. */
+@Composable
+fun DatenZeile(l: Ladestand, hierBekannt: Boolean, aktualisieren: () -> Unit) {
+    val context = LocalContext.current
+    val zeit = l.stand?.let {
+        DateTimeFormatter.ofPattern("d.M., H:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
+    }
+    val text = when {
+        l.laedt -> "Orte werden geladen …"
+        l.fehler && zeit != null -> "Ortsdienst gerade nicht erreichbar. Gespeicherte Orte vom $zeit."
+        l.fehler -> "Ortsdienst gerade nicht erreichbar. Nur die Eisbahnen sind da."
+        zeit != null -> "Orte vom $zeit"
+        else -> "Bisher nur die Eisbahnen geladen"
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Daten © OpenStreetMap-Mitwirkende (ODbL)",
+                Modifier.clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        TextButton(aktualisieren, enabled = !l.laedt && hierBekannt) { Text("Aktualisieren") }
+    }
+}
+
+@Composable
+fun StandortHinweis(erlaubt: Boolean, erlauben: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (erlaubt) {
+            Text("Standort wird gesucht …", style = MaterialTheme.typography.titleMedium)
+            Text("Geht am schnellsten draußen oder am Fenster. Ist der Standort am Handy eingeschaltet?")
+        } else {
+            Text("Dein Standort fehlt noch", style = MaterialTheme.typography.titleMedium)
+            Text("Er bleibt auf dem Handy. Der Ortsdienst bekommt nur einen auf etwa 2 km gerundeten Bereich.")
+            Button(erlauben, Modifier.padding(top = 12.dp)) { Text("Standort erlauben") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, zumKompass: (Ort) -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = zu) {
+        Column(
+            Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Punktfarbe(ort.kategorie)
+                Spacer(Modifier.width(8.dp))
+                val weg = a.hier?.let { " · ${entfernungText(entfernung(it, ort.punkt))} Luftlinie" }.orEmpty()
+                Text(ort.kategorie.titel + weg, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(ort.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(statusText(ort, a.jetzt), color = statusFarbe(ort, a.jetzt), fontWeight = FontWeight.SemiBold)
+            val tag = a.jetzt.toLocalDate()
+            Text("Heute: " + ort.heuteText(tag))
+            if (ort.saison == null && ort.status(a.jetzt) != Status.UNBEKANNT && sonderzeitenWahrscheinlich(tag)) {
+                Text("Heute gelten oft Sonderzeiten.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ort.adresse?.let { Text(it) }
+            ort.saison?.let { s ->
+                Text(s.info)
+                val bis = s.bis?.let { "bis ${datum(it)}" } ?: "Ende nicht bekannt"
+                Text("Saison: " + (s.von?.let { "ab ${datum(it)}, " }.orEmpty()) + bis)
+                Text(
+                    "Geprüft am ${datum(s.geprueft)} · Quelle ansehen",
+                    Modifier.clickable { oeffnen(context, s.quelle) }.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Button({ zumKompass(ort) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Kompass dorthin") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ oeffnen(context, googleMaps(ort)) }, Modifier.weight(1f)) { Text("In Google Maps öffnen") }
+                ort.link?.let { OutlinedButton({ oeffnen(context, it) }) { Text("Webseite") } }
+            }
+        }
+    }
+}
+
+/** Mit vollständiger Adresse nach dem Namen suchen (zeigt Fotos und Bewertungen), sonst exakt die Koordinate. */
+fun googleMaps(o: Ort): String {
+    val suche = if (o.adresse?.contains(Regex("""\d{5}""")) == true) "${o.name}, ${o.adresse}" else "${o.punkt.lat},${o.punkt.lon}"
+    return "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(suche)
+}
+
+fun oeffnen(context: Context, adresse: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adresse)))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Keine App zum Öffnen gefunden", Toast.LENGTH_SHORT).show()
+    }
+}

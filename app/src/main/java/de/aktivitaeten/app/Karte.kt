@@ -1,0 +1,177 @@
+package de.aktivitaeten.app
+
+import android.graphics.PointF
+import android.graphics.RectF
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.textAnchor
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textFont
+import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
+import org.maplibre.android.style.layers.PropertyFactory.textOffset
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+
+private val BERLIN = LatLng(52.52, 13.405)
+
+@Composable
+fun Karte(modell: AppModell, a: Ansicht, modifier: Modifier) {
+    val context = LocalContext.current
+    val dunkel = isSystemInDarkTheme()
+    var karte by remember { mutableStateOf<MapLibreMap?>(null) }
+    var stil by remember { mutableStateOf<Style?>(null) }
+    val ansicht = remember {
+        MapLibre.getInstance(context)
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true).logoEnabled(false))
+            .apply { onCreate(null) }
+    }
+    val besitzer = LocalLifecycleOwner.current
+    DisposableEffect(besitzer) {
+        val beobachter = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_START -> ansicht.onStart()
+                Lifecycle.Event.ON_RESUME -> ansicht.onResume()
+                Lifecycle.Event.ON_PAUSE -> ansicht.onPause()
+                Lifecycle.Event.ON_STOP -> ansicht.onStop()
+                else -> Unit
+            }
+        }
+        besitzer.lifecycle.addObserver(beobachter)
+        ansicht.getMapAsync { m ->
+            karte = m
+            m.uiSettings.isRotateGesturesEnabled = false
+            m.uiSettings.isTiltGesturesEnabled = false
+            m.cameraPosition = modell.kamera ?: CameraPosition.Builder().target(BERLIN).zoom(10.0).build()
+            m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dunkel) "dark" else "liberty")) {
+                ebenen(it, dunkel)
+                stil = it
+            }
+            m.addOnMapClickListener { stelle ->
+                val p = m.projection.toScreenLocation(stelle)
+                val rand = 14 * context.resources.displayMetrics.density
+                val treffer = m.queryRenderedFeatures(RectF(p.x - rand, p.y - rand, p.x + rand, p.y + rand), "orte-punkte")
+                val naechster = treffer.minByOrNull {
+                    val q = m.projection.toScreenLocation((it.geometry() as Point).let { g -> LatLng(g.latitude(), g.longitude()) })
+                    PointF(q.x - p.x, q.y - p.y).length()
+                }
+                val id = naechster?.getStringProperty("id")
+                modell.ansicht.value.treffer.firstOrNull { it.ort.id == id }?.let { modell.detail.value = it.ort } != null
+            }
+        }
+        onDispose {
+            besitzer.lifecycle.removeObserver(beobachter)
+            karte?.let { modell.kamera = it.cameraPosition }
+            stil = null
+            ansicht.onPause()
+            ansicht.onStop()
+            ansicht.onDestroy()
+        }
+    }
+
+    LaunchedEffect(stil, a.treffer.map { it.ort.id }.hashCode()) {
+        stil?.getSourceAs<GeoJsonSource>("orte")?.setGeoJson(
+            FeatureCollection.fromFeatures(a.treffer.map { t ->
+                Feature.fromGeometry(Point.fromLngLat(t.ort.punkt.lon, t.ort.punkt.lat)).apply {
+                    addStringProperty("id", t.ort.id)
+                    addStringProperty("name", t.ort.name)
+                    addStringProperty("farbe", "#%06X".format(t.ort.kategorie.farbe and 0xFFFFFF))
+                }
+            }),
+        )
+    }
+    LaunchedEffect(stil, a.hier) {
+        val hier = a.hier ?: return@LaunchedEffect
+        stil?.getSourceAs<GeoJsonSource>("ich")?.setGeoJson(Point.fromLngLat(hier.lon, hier.lat))
+        if (stil != null && modell.kamera == null) {
+            val ziel = CameraPosition.Builder().target(LatLng(hier.lat, hier.lon)).zoom(14.0).build()
+            modell.kamera = ziel
+            karte?.moveCamera(CameraUpdateFactory.newCameraPosition(ziel))
+        }
+    }
+
+    Box(modifier) {
+        AndroidView({ ansicht }, Modifier.fillMaxSize())
+        a.hier?.let { hier ->
+            FloatingActionButton(
+                onClick = { karte?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(hier.lat, hier.lon), 14.5)) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            ) { Icon(painterResource(R.drawable.ic_hier), "Zu meinem Standort") }
+        }
+    }
+}
+
+private fun ebenen(s: Style, dunkel: Boolean) {
+    s.addSource(GeoJsonSource("orte"))
+    s.addSource(GeoJsonSource("ich"))
+    val rand = if (dunkel) "#0E1922" else "#FFFFFF"
+    s.addLayer(
+        CircleLayer("orte-punkte", "orte").withProperties(
+            circleColor(Expression.toColor(Expression.get("farbe"))),
+            circleRadius(
+                Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(10, 2.5f), Expression.stop(14, 6f), Expression.stop(17, 10f),
+                ),
+            ),
+            circleStrokeColor(rand),
+            circleStrokeWidth(1.5f),
+        ),
+    )
+    s.addLayer(
+        SymbolLayer("orte-namen", "orte").withProperties(
+            textField(Expression.get("name")),
+            textFont(arrayOf("Noto Sans Regular")),
+            textSize(12f),
+            textAnchor("top"),
+            textOffset(arrayOf(0f, 0.9f)),
+            textColor(if (dunkel) "#E6EDF2" else "#12202A"),
+            textHaloColor(rand),
+            textHaloWidth(1.5f),
+        ).apply { minZoom = 14.5f },
+    )
+    s.addLayer(
+        CircleLayer("ich-punkt", "ich").withProperties(
+            circleColor("#1A73E8"), circleRadius(9f), circleStrokeColor("#FFFFFF"), circleStrokeWidth(3f),
+        ),
+    )
+}
