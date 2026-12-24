@@ -154,7 +154,7 @@ val Schild.bild get() = when (this) {
 
 /** Die Schilder als Symbole am Daumen, gleich auf Startseite und Karte. */
 @Composable
-fun SchildLeiste(a: Ansicht, waehlen: (Schild) -> Unit, modifier: Modifier = Modifier) {
+fun SchildLeiste(a: Ansicht, waehlen: (Schild) -> Unit, modifier: Modifier = Modifier, aufKarte: Boolean = false) {
     val schrift = LocalContentColor.current
     val grund = LocalSchildfarbe.current
     val alle = schilder(a.jetzt.monthValue)
@@ -163,11 +163,13 @@ fun SchildLeiste(a: Ansicht, waehlen: (Schild) -> Unit, modifier: Modifier = Mod
     LazyRow(modifier.fillMaxWidth().selectableGroup(), stelle, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         items(alle) { s ->
             val an = s == a.filter.schild
+            // Auf der Karte zeigt das erste Schild alle Orte, nicht nur passende: dort keine Uhr.
+            val alleOrte = aufKarte && s == Schild.JETZT
             Box(
                 Modifier.size(52.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent)
                     .selectable(an, role = Role.Tab) { waehlen(s) },
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(s.bild), s.titel, Modifier.size(26.dp), tint = if (an) grund else schrift) }
+            ) { Icon(painterResource(if (alleOrte) R.drawable.ic_alle else s.bild), if (alleOrte) "Alle Orte" else s.titel, Modifier.size(26.dp), tint = if (an) grund else schrift) }
         }
     }
 }

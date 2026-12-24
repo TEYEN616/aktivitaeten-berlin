@@ -202,7 +202,7 @@ fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
             Knopf("Offen", gewaehlt = a.filter.nurOffen, klick = modell::nurOffeneUmschalten)
         }
         DatenZeile(laden) { modell.aktualisieren(vonHand = true) }
-        SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
+        SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding(), aufKarte = true)
     }
 }
 
