@@ -80,6 +80,8 @@ class LogikTest {
         assertEquals(Status.ZU, status(laden, "2026-11-18T13:00"))
         assertEquals(Status.OFFEN, status(laden, "2026-11-21T10:00"))
         assertEquals("8–12, 14–18 Uhr", Oeffnungszeiten.lesen(laden).heuteText(LocalDate.of(2026, 11, 18)))
+        assertEquals("16–18 Uhr oder länger", Oeffnungszeiten.lesen("16:00-18:00+").heuteText(LocalDate.of(2026, 11, 18)))
+        assertEquals("ab 19 Uhr", Oeffnungszeiten.lesen("19:00+").heuteText(LocalDate.of(2026, 11, 18)))
         assertEquals(Status.OFFEN, status("10:00-24:00", "2026-11-18T23:59"))
         assertEquals(Status.OFFEN, status("Fr-Mo 10:00-12:00", "2026-11-22T11:00"))
     }

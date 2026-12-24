@@ -59,11 +59,12 @@ class Oeffnungszeiten private constructor(private val regeln: List<Regel>?) {
     fun heuteText(tag: LocalDate): String? {
         if (immerOffen) return "rund um die Uhr"
         val s = spannen(tag) ?: return null
-        if (s.isEmpty()) return "heute geschlossen"
-        return s.sortedBy { it.start }.joinToString(", ") {
-            if (it.ende == it.start) "ab ${uhr(it.start)}"
-            else "${uhr(it.start)}–${uhr(it.ende)}" + if (it.offen) " oder länger" else ""
-        } + " Uhr"
+        if (s.isEmpty()) return "geschlossen"
+        val sortiert = s.sortedBy { it.start }
+        val letzte = sortiert.last()
+        return sortiert.joinToString(", ") {
+            if (it.ende == it.start) "ab ${uhr(it.start)}" else "${uhr(it.start)}–${uhr(it.ende)}"
+        } + " Uhr" + if (letzte.offen && letzte.ende > letzte.start) " oder länger" else ""
     }
 
     companion object {

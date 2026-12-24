@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -211,7 +212,7 @@ fun StandortHinweis(erlaubt: Boolean, erlauben: () -> Unit) {
 @Composable
 fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, zumKompass: (Ort) -> Unit) {
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = zu) {
+    ModalBottomSheet(onDismissRequest = zu, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -226,6 +227,7 @@ fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, zumKompass: (Ort) -> Unit) {
             Text(statusText(ort, a.jetzt), color = statusFarbe(ort, a.jetzt), fontWeight = FontWeight.SemiBold)
             val tag = a.jetzt.toLocalDate()
             Text("Heute: " + ort.heuteText(tag))
+            Text("Morgen: " + ort.heuteText(tag.plusDays(1)))
             if (ort.saison == null && ort.status(a.jetzt) != Status.UNBEKANNT && sonderzeitenWahrscheinlich(tag)) {
                 Text("Heute gelten oft Sonderzeiten.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

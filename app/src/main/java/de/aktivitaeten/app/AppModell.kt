@@ -149,7 +149,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     fun aufGutGlueck() {
         val a = ansicht.value
         val grenze = a.filter.maxMeter?.toDouble() ?: 3000.0
-        val auswahl = a.treffer.filter { it.ort.status(a.jetzt) != Status.ZU && it.ort.id != a.ziel?.ort?.id }
+        val auswahl = a.treffer.filter { it.ort.status(a.jetzt) != Status.ZU && it.ort.id != a.ziel?.ort?.id && it.ort.name != OHNE_NAMEN }
             .let { alle -> alle.filter { it.entfernung in 100.0..grenze }.ifEmpty { alle.take(5) } }
         // Erst die Art, dann der Ort, sonst gewinnen fast immer Restaurants.
         val gruppe = auswahl.groupBy { it.ort.kategorie }.values.randomOrNull(Random) ?: return

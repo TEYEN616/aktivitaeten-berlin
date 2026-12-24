@@ -112,13 +112,15 @@ fun eisbahnenLesen(json: String): List<Ort> {
     }
 }
 
+const val OHNE_NAMEN = "Kiosk ohne Namen"
+
 /** GeoJSON-Antwort von Postpass in Orte umwandeln; Unbrauchbares wird übersprungen. */
 fun osmLesen(json: String): List<Ort> = JSONObject(json).getJSONArray("features").objekte().mapNotNull { f ->
     val t = f.getJSONObject("properties")
     val lage = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
     val kategorie = kategorie(t) ?: return@mapNotNull null
     if (t.text("access") in setOf("private", "no")) return@mapNotNull null
-    val name = t.text("name") ?: if (kategorie == Kategorie.SPAETI) "Kiosk ohne Namen" else return@mapNotNull null
+    val name = t.text("name") ?: if (kategorie == Kategorie.SPAETI) OHNE_NAMEN else return@mapNotNull null
     val strasse = t.text("addr:street")
     Ort(
         id = t.getString("osm_type") + t.getLong("osm_id"),
