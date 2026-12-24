@@ -6,7 +6,7 @@ Android-App für ein einzelnes Handy: Was passt jetzt, was ist in der Nähe, und
 - **Schilder unten:** „Passt jetzt“ (Ideen nach Uhrzeit und Monat), „Heute los“ (Veranstaltungen), Späti, Bar, Essen, Café,
   Gemerkt, Kultur, Natur, Spiel & Sauna. Eislaufen gibt es von Dezember bis März, Baden von Mai bis September.
 - **Karte:** Orte des gewählten Schilds als Karte oder Liste, auf Wunsch nur offene.
-- Dazu „Auf gut Glück“, Orte auf dem Weg und eine Merkliste.
+- Dazu ein Glücksrad mit Ideen, die gerade passen, Orte auf dem Weg und eine Merkliste.
 
 ## Bauen
 

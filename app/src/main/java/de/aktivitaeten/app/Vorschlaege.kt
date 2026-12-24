@@ -46,7 +46,7 @@ val IDEEN = listOf(
 data class Vorschlag(val idee: Idee, val ort: Ort?, val entfernung: Double?)
 
 /** So viel weiter darf ein sicher offener Ort weg sein als einer mit unbekannten Zeiten. */
-private const val VORTEIL_OFFEN = 2000.0
+const val VORTEIL_OFFEN = 2000.0
 
 /** Passende Ideen, je mit dem nächsten Ort. */
 fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime): List<Vorschlag> =

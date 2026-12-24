@@ -58,10 +58,12 @@ private fun App(modell: AppModell) {
     val fragen = rememberLauncherForActivityResult(RequestMultiplePermissions()) { modell.ortungStarten() }
     val erlauben = { fragen.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) }
     LaunchedEffect(Unit) { if (!modell.erlaubt.value) erlauben() }
-    BackHandler(karte) { karte = false }
+    var rad by rememberSaveable { mutableStateOf(false) }
+    BackHandler(karte || rad) { karte = false; rad = false }
+    val zumKompass = { ort: Ort -> modell.zielSetzen(ort); modell.detail.value = null; karte = false; rad = false }
 
     // Auf der Karte gehört die Farbe zum gewählten Schild, nicht zum Ziel des Kompasses.
-    val schild = if (karte) ansicht.filter.schild else ansicht.farbschild
+    val schild = if (rad) Schild.JETZT else if (karte) ansicht.filter.schild else ansicht.farbschild
     val grund by animateColorAsState(Color(schild.farbe), tween(350), label = "grund")
     val schrift by animateColorAsState(Color(schild.schrift), tween(350), label = "schrift")
 
@@ -78,11 +80,12 @@ private fun App(modell: AppModell) {
 
     CompositionLocalProvider(LocalSchildfarbe provides grund) {
         Flaeche(grund, schrift, Modifier.fillMaxSize()) {
-            if (karte) KartenSeite(modell, ansicht, laden, erlaubt, erlauben) { karte = false }
-            else SchildSeite(modell, ansicht, laden, erlaubt, erlauben) { karte = true }
+            if (rad) RadSeite(ansicht, erlaubt, erlauben, { rad = false }, { modell.detail.value = it }, zumKompass)
+            else if (karte) KartenSeite(modell, ansicht, laden, erlaubt, erlauben) { karte = false }
+            else SchildSeite(modell, ansicht, laden, erlaubt, erlauben, { karte = true }) { rad = true }
         }
     }
     detail?.let { ort ->
-        OrtBlatt(ort, ansicht, { modell.detail.value = null }, modell::merken) { modell.zielSetzen(it); modell.detail.value = null; karte = false }
+        OrtBlatt(ort, ansicht, { modell.detail.value = null }, modell::merken, zumKompass)
     }
 }

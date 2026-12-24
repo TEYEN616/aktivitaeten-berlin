@@ -15,7 +15,6 @@ import android.util.Log
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,8 +30,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
-/** [index]: der wievielte nächste Ort. [ort]: fest gewähltes Ziel, [geheim] bei "Auf gut Glück". */
-data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val geheim: Boolean = false)
+/** [index]: der wievielte nächste Ort. [ort]: fest gewähltes Ziel. */
+data class Zielwahl(val index: Int = 0, val ort: Ort? = null)
 
 data class Ansicht(
     val jetzt: LocalDateTime = LocalDateTime.now(),
@@ -40,17 +39,16 @@ data class Ansicht(
     val filter: Filter = Filter(),
     val treffer: List<Treffer> = emptyList(),
     val ziel: Treffer? = null,
-    val geheim: Boolean = false,
     val aufDemWeg: List<Treffer> = emptyList(),
     val gemerkt: Set<String> = emptySet(),
     /** Beim Schild "Passt jetzt": die Idee zum gezeigten Ziel. */
     val idee: Idee? = null,
-    /** Ziel von Hand oder per Glück gewählt: Dann zählt seine Art, nicht das Schild in der Leiste. */
+    /** Ziel von Hand oder vom Glücksrad gewählt: Dann zählt seine Art, nicht das Schild in der Leiste. */
     val gewaehlt: Boolean = false,
+    val rad: List<Radfeld> = emptyList(),
 ) {
-    /** Farbe des Bildschirms. Eine Überraschung verrät auch ihre Art nicht. */
+    /** Farbe des Bildschirms. */
     val farbschild get() = when {
-        geheim -> Schild.JETZT
         gewaehlt || filter.schild == Schild.JETZT -> ziel?.ort?.kategorie?.schild ?: Schild.JETZT
         else -> filter.schild
     }
@@ -199,16 +197,6 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
 
     fun zielSetzen(o: Ort) { zielwahl.value = Zielwahl(ort = o) }
     fun naechstesZiel() = zielwahl.update { Zielwahl(index = if (it.ort == null) it.index + 1 else 0) }
-    fun verraten() = zielwahl.update { it.copy(geheim = false) }
-
-    fun aufGutGlueck() {
-        val a = ansicht.value
-        val auswahl = a.treffer.filter { it.ort.lohntJetzt(a.jetzt) && it.ort.id != a.ziel?.ort?.id && it.ort.name != OHNE_NAMEN }
-            .let { alle -> alle.filter { it.entfernung in 100.0..3000.0 }.ifEmpty { alle.take(5) } }
-        // Erst die Art, dann der Ort, sonst gewinnen fast immer Restaurants.
-        val gruppe = auswahl.groupBy { it.ort.kategorie }.values.randomOrNull(Random) ?: return
-        zielwahl.value = Zielwahl(ort = gruppe.random().ort, geheim = true)
-    }
 }
 
 private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: Filter, wahl: Zielwahl, jetzt: LocalDateTime): Ansicht {
@@ -232,5 +220,5 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt) }.orEmpty()
-    return Ansicht(jetzt, hier, filter, treffer, ziel, wahl.geheim, weg, merker, idee, wahl.ort != null)
+    return Ansicht(jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null, radfelder(orte, merker, hier, jetzt))
 }

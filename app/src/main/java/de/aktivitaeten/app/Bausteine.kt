@@ -111,15 +111,15 @@ fun AppThema(inhalt: @Composable () -> Unit) {
 fun Flaeche(farbe: Color, schrift: Color, modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) =
     Surface(modifier.fillMaxWidth(), color = farbe, contentColor = schrift, content = inhalt)
 
-/** Umrandeter Knopf in der Schildfarbe; [gewaehlt] dreht die Farben um. */
+/** Umrandeter Knopf in der Schildfarbe; [gewaehlt] und [voll] (Hauptknopf) drehen die Farben um. */
 @Composable
-fun Knopf(text: String, bild: Int? = null, klick: () -> Unit) = Knopf(text, bild, null, klick)
+fun Knopf(text: String, bild: Int? = null, klick: () -> Unit) = Knopf(text, bild, gewaehlt = null, klick = klick)
 
 @Composable
-fun Knopf(text: String, bild: Int? = null, gewaehlt: Boolean?, klick: () -> Unit) {
+fun Knopf(text: String, bild: Int? = null, gewaehlt: Boolean?, voll: Boolean = false, klick: () -> Unit) {
     val schrift = LocalContentColor.current
     val grund = LocalSchildfarbe.current
-    val an = gewaehlt == true
+    val an = voll || gewaehlt == true
     Row(
         Modifier.heightIn(min = 48.dp).clip(CircleShape)
             .background(if (an) schrift else Color.Transparent)
@@ -137,7 +137,7 @@ fun Knopf(text: String, bild: Int? = null, gewaehlt: Boolean?, klick: () -> Unit
 
 val LocalSchildfarbe = staticCompositionLocalOf { Color.Black }
 
-private val Schild.bild get() = when (this) {
+val Schild.bild get() = when (this) {
     Schild.JETZT -> R.drawable.ic_jetzt
     Schild.HEUTE -> R.drawable.ic_heute
     Schild.SPAETI -> R.drawable.ic_spaeti

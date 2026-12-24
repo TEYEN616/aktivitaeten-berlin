@@ -250,4 +250,31 @@ class LogikTest {
         assertEquals(listOf("heute-weit"), filtern(orte, mitte, Filter(), jetzt).map { it.ort.id })
         assertEquals(listOf("vorbei"), filtern(orte, mitte, Filter(Schild.GEMERKT), jetzt, setOf("vorbei")).map { it.ort.id })
     }
+
+    @Test fun gluecksradZeigtNurPassendes() {
+        val orte = listOf(
+            ort("bar", Kategorie.BAR, 52.521, 13.405, "24/7"),
+            ort("zu", Kategorie.IMBISS, 52.521, 13.405, "Mo-Su off"),
+            ort("bahn", Kategorie.EIS, 52.521, 13.405, "24/7"),
+            ort(OHNE_NAMEN, Kategorie.SPAETI, 52.521, 13.405, "24/7"),
+        )
+        fun felder(s: String, gemerkt: Set<String> = emptySet()) = radfelder(orte, gemerkt, mitte, zeit(s)).map { it.schild }
+        assertEquals(listOf(Schild.BAR), felder("2027-01-13T23:00"))
+        assertEquals(listOf(Schild.EIS, Schild.BAR), felder("2027-01-13T19:00"))
+        assertEquals(listOf(Schild.BAR), felder("2027-07-14T19:00"))
+        assertEquals(listOf(Schild.BAR, Schild.GEMERKT), felder("2027-01-13T23:00", setOf("bahn", "zu")))
+        val eins = radfelder(orte, emptySet(), mitte, zeit("2027-01-13T19:00"))
+        assertEquals(6, radFuellen(eins).size)
+        assertTrue(radFuellen(emptyList()).isEmpty())
+    }
+
+    @Test fun gluecksradHaeltAufDemGezogenenFeld() {
+        for (n in 1..12) for (feld in 0 until n) for (start in listOf(0f, 77f, -950f, 3600f)) for (v in listOf(-0.35f, 0f, 0.35f)) {
+            val rechts = radZiel(start, feld, n, v, true)
+            val links = radZiel(start, feld, n, v, false)
+            assertEquals("$n/$feld", feld, radFeld(rechts, n))
+            assertEquals("$n/$feld", feld, radFeld(links, n))
+            assertTrue(rechts - start in 1440f..2160f && start - links in 1440f..2160f)
+        }
+    }
 }

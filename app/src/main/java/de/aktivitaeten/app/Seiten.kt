@@ -54,14 +54,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Startseite: ein Schild mit einem Pfeil. Farbe = Art des Ortes. */
 @Composable
-fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit) {
+fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit, zumRad: () -> Unit) {
     val ziel = a.ziel
     var wegOffen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
-                    a.geheim -> "Überraschung"
                     a.idee != null -> a.idee.titel
                     a.farbschild == Schild.HEUTE && ziel != null && ziel.ort.status(a.jetzt) != Status.OFFEN -> "Demnächst"
                     else -> a.farbschild.titel
@@ -76,9 +75,8 @@ fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
             else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
         }
         if (a.hier != null) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Knopf("Auf gut Glück", klick = modell::aufGutGlueck)
-            if (a.geheim) Knopf("Ziel verraten", klick = modell::verraten)
-            else if (ziel != null) Knopf(if (a.idee != null) "Andere Idee" else "Anderer Ort", klick = modell::naechstesZiel)
+            Knopf("Glücksrad", R.drawable.ic_rad, zumRad)
+            if (ziel != null) Knopf(if (a.idee != null) "Andere Idee" else "Anderer Ort", klick = modell::naechstesZiel)
         }
         SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
     }
@@ -92,7 +90,6 @@ private fun Wegweiser(modell: AppModell, a: Ansicht, ziel: Treffer, modifier: Mo
         GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), System.currentTimeMillis()).declination
     } ?: 0f)
     val da = ziel.entfernung < 30
-    val verdeckt = a.geheim && !da
     Column(modifier.fillMaxWidth()) {
         Pfeil(kompass.grad, ziel.richtung, da, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp))
         Column(Modifier.padding(horizontal = 20.dp)) {
@@ -102,13 +99,9 @@ private fun Wegweiser(modell: AppModell, a: Ansicht, ziel: Treffer, modifier: Mo
                 if (da) "Du bist da" else entfernungText(ziel.entfernung),
                 style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = gross, lineHeight = gross), maxLines = 1,
             )
-            if (verdeckt) {
-                Text("Folge dem Pfeil", style = MaterialTheme.typography.headlineSmall)
-            } else {
-                Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { modell.detail.value = ziel.ort }.heightIn(min = 48.dp)) {
-                    Text(ziel.ort.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(schildStatus(ziel.ort, a), style = MaterialTheme.typography.titleLarge)
-                }
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { modell.detail.value = ziel.ort }.heightIn(min = 48.dp)) {
+                Text(ziel.ort.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(schildStatus(ziel.ort, a), style = MaterialTheme.typography.titleLarge)
             }
             if (a.aufDemWeg.isNotEmpty() && !da) {
                 val n = a.aufDemWeg.size
@@ -121,7 +114,7 @@ private fun Wegweiser(modell: AppModell, a: Ansicht, ziel: Treffer, modifier: Mo
                 genau > 200 -> "Standort nur auf ${entfernungText(genau.toDouble())} genau. Erlaube „Genauer Standort“ oder geh ans Fenster."
                 !kompass.vorhanden -> "Kein Kompasssensor: Der Pfeil gilt, wenn du nach Norden schaust."
                 kompass.ungenau -> "Kompass ungenau: Bewege das Handy ein paar Mal in Form einer Acht."
-                sonderzeitenWahrscheinlich(a.jetzt.toLocalDate()) && !verdeckt -> "Feiertagszeit: Schau vorher nach, ob wirklich offen ist."
+                sonderzeitenWahrscheinlich(a.jetzt.toLocalDate()) -> "Feiertagszeit: Schau vorher nach, ob wirklich offen ist."
                 else -> "Luftlinie. Halte das Handy flach."
             }
             Text(hinweis, style = MaterialTheme.typography.bodyMedium)
