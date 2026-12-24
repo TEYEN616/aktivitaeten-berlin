@@ -6,6 +6,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.Location
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Startseite: ein Schild mit einem Pfeil. Farbe = Art des Ortes. */
 @Composable
-fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit, zumRad: () -> Unit) {
+fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit, zumRad: () -> Unit, zurTour: () -> Unit) {
+    val tour by modell.tour.collectAsStateWithLifecycle()
     val ziel = a.ziel
     var wegOffen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -74,9 +77,14 @@ fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
             ziel == null -> Leer(a.filter, laden, Modifier.weight(1f))
             else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
         }
-        if (a.hier != null) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (a.hier != null) FlowRow(
+            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Knopf("Glücksrad", R.drawable.ic_rad, zumRad)
             if (ziel != null) Knopf(if (a.idee != null) "Andere Idee" else "Anderer Ort", klick = modell::naechstesZiel)
+            // Ausgefüllt, solange eine Tour läuft.
+            Knopf("Tour", gewaehlt = null, voll = tour != null, klick = zurTour)
         }
         SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
     }
@@ -86,9 +94,7 @@ fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
 @Composable
 private fun Wegweiser(modell: AppModell, a: Ansicht, ziel: Treffer, modifier: Modifier, wegZeigen: () -> Unit) {
     val standort by modell.hier.collectAsStateWithLifecycle()
-    val kompass by rememberKompass(standort?.let {
-        GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), System.currentTimeMillis()).declination
-    } ?: 0f)
+    val kompass by rememberKompass(standort)
     val da = ziel.entfernung < 30
     Column(modifier.fillMaxWidth()) {
         Pfeil(kompass.grad, ziel.richtung, da, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp))
@@ -109,16 +115,23 @@ private fun Wegweiser(modell: AppModell, a: Ansicht, ziel: Treffer, modifier: Mo
                     Text(if (n == 1) "1 Ort auf dem Weg" else "$n Orte auf dem Weg", textDecoration = TextDecoration.Underline)
                 }
             }
-            val genau = standort?.accuracy ?: 0f
-            val hinweis = when {
-                genau > 200 -> "Standort nur auf ${entfernungText(genau.toDouble())} genau. Erlaube „Genauer Standort“ oder geh ans Fenster."
-                !kompass.vorhanden -> "Kein Kompasssensor: Der Pfeil gilt, wenn du nach Norden schaust."
-                kompass.ungenau -> "Kompass ungenau: Bewege das Handy ein paar Mal in Form einer Acht."
+            val hinweis = kompassHinweis(standort, kompass) ?: when {
                 sonderzeitenWahrscheinlich(a.jetzt.toLocalDate()) -> "Feiertagszeit: Schau vorher nach, ob wirklich offen ist."
                 else -> "Luftlinie. Halte das Handy flach."
             }
             Text(hinweis, style = MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+/** Null, wenn Standort und Kompass in Ordnung sind. */
+fun kompassHinweis(standort: Location?, kompass: Kompass): String? {
+    val genau = standort?.accuracy ?: 0f
+    return when {
+        genau > 200 -> "Standort nur auf ${entfernungText(genau.toDouble())} genau. Erlaube „Genauer Standort“ oder geh ans Fenster."
+        !kompass.vorhanden -> "Kein Kompasssensor: Der Pfeil gilt, wenn du nach Norden schaust."
+        kompass.ungenau -> "Kompass ungenau: Bewege das Handy ein paar Mal in Form einer Acht."
+        else -> null
     }
 }
 
@@ -129,7 +142,7 @@ private fun schildStatus(o: Ort, a: Ansicht): String {
 }
 
 @Composable
-private fun Pfeil(blick: Float, richtung: Double, da: Boolean, modifier: Modifier) {
+fun Pfeil(blick: Float, richtung: Double, da: Boolean, modifier: Modifier) {
     // Fortlaufender Winkel, damit der Pfeil über Norden den kurzen Weg nimmt.
     val winkel = remember { Animatable((richtung - blick).toFloat()) }
     LaunchedEffect(blick, richtung) {
@@ -206,11 +219,14 @@ fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
     }
 }
 
-private data class Kompass(val grad: Float = 0f, val vorhanden: Boolean = true, val ungenau: Boolean = false)
+data class Kompass(val grad: Float = 0f, val vorhanden: Boolean = true, val ungenau: Boolean = false)
 
-/** Blickrichtung gegen geografisch Nord; [abweichung] gleicht die magnetische Missweisung aus. */
+/** Blickrichtung gegen geografisch Nord; der Standort gleicht die magnetische Missweisung aus. */
 @Composable
-private fun rememberKompass(abweichung: Float): State<Kompass> {
+fun rememberKompass(standort: Location?): State<Kompass> {
+    val abweichung = standort?.let {
+        GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), System.currentTimeMillis()).declination
+    } ?: 0f
     val sensoren = LocalContext.current.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     val stand = remember { mutableStateOf(Kompass()) }
     DisposableEffect(abweichung) {

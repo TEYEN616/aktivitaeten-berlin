@@ -272,6 +272,74 @@ class LogikTest {
         assertTrue(radFuellen(emptyList()).isEmpty())
     }
 
+    @Test fun zufallstour() {
+        val arten = listOf(Kategorie.SPAETI, Kategorie.BAR, Kategorie.NATUR, Kategorie.IMBISS)
+        val orte = (0 until 400).map { i ->
+            ort("o$i", arten[i % 4], 52.50 + (i / 20) * 0.002, 13.37 + (i % 20) * 0.0035 + (i / 20) * 0.0002, if (i % 3 == 0) "Mo-Su off" else null)
+        }
+        val abend = zeit("2027-01-13T21:00")
+        for (km in listOf(2, 4, 6)) for (saat in 1..40) {
+            val t = tourPlanen(orte, setOf(Schild.SPAETI, Schild.BAR, Schild.NATUR), emptySet(), mitte, km, abend, kotlin.random.Random(saat))!!
+            assertEquals(3, t.stationen.map { it.id }.toSet().size)
+            assertTrue(t.rest(mitte) in km * 500.0..km * 1000.0)
+            // Kein Park im Dunkeln, nichts Geschlossenes, nichts Abgewähltes, und beide übrigen Arten kommen vor.
+            assertEquals(setOf(Kategorie.SPAETI, Kategorie.BAR), t.stationen.map { it.kategorie }.toSet())
+            assertTrue(t.stationen.none { it.zeiten != null })
+            val neu = andereStation(t, orte, emptySet(), mitte, abend, kotlin.random.Random(saat))!!
+            assertTrue(neu.station !in t.stationen)
+            assertEquals(t.stationen.drop(1), neu.stationen.drop(1))
+        }
+        assertNull(tourPlanen(orte, setOf(Schild.NATUR), emptySet(), mitte, 4, abend))
+        assertEquals(listOf(Schild.SPAETI, Schild.BAR, Schild.ESSEN), tourArten(orte, emptySet(), mitte, abend))
+    }
+
+    @Test fun tourPrueftDieAnkunftszeit() {
+        fun ok(k: Kategorie, s: String, zeiten: String? = null) = geeignet(ort("x", k, 52.52, 13.405, zeiten), zeit(s))
+        assertFalse(ok(Kategorie.RESTAURANT, "2027-01-13T00:30"))
+        assertTrue(ok(Kategorie.RESTAURANT, "2027-01-13T00:30", "24/7"))
+        assertTrue(ok(Kategorie.IMBISS, "2027-01-13T00:30"))
+        assertTrue(ok(Kategorie.IMBISS, "2027-01-13T12:30"))
+        assertFalse(ok(Kategorie.NATUR, "2027-01-13T22:00", "24/7"))
+        // Schließt um 21:30: jetzt offen, als letzte Station aber zu.
+        val orte = (1..3).map { ort("bar$it", Kategorie.BAR, 52.52 + it * 0.004, 13.405, "Mo-Su 18:00-21:30") }
+        assertNull(tourPlanen(orte, setOf(Schild.BAR), emptySet(), mitte, 4, zeit("2027-01-13T21:00")))
+        assertEquals(3, tourPlanen(orte, setOf(Schild.BAR), emptySet(), mitte, 4, zeit("2027-01-13T18:30"))!!.stationen.size)
+        // Zu lange geblieben: statt der geschlossenen Bar kommt die offene.
+        val offen = ort("offen", Kategorie.BAR, 52.524, 13.411, "24/7")
+        val t = Tour(orte, setOf(Schild.BAR), aufgedeckt = true)
+        val n = weiter(t, orte + offen, emptySet(), orte[0].punkt, zeit("2027-01-13T22:00"))
+        assertEquals("offen", n.station.id)
+        assertEquals(1, n.stelle)
+        assertFalse(n.aufgedeckt)
+    }
+
+    @Test fun spielkarteVerraetKeineStation() {
+        val bar = ort("bar", Kategorie.BAR, 52.52, 13.405)
+        val spaeter = ort("geheim", Kategorie.SPAETI, 52.521, 13.405, "24/7")
+        val platte = ort("Tischtennisplatten", Kategorie.TISCHTENNIS, 52.5215, 13.405)
+        val imbiss = ort("imbiss", Kategorie.IMBISS, 52.5205, 13.405, "24/7")
+        val t = Tour(listOf(bar, spaeter, ort("ende", Kategorie.CAFE, 52.53, 13.405)), setOf(Schild.BAR))
+        fun texte(s: String) = empfehlungen(bar, listOf(bar, spaeter, platte, imbiss), t, zeit(s)).drop(1)
+        assertEquals(listOf("170 m weiter: Tischtennisplatten", "60 m weiter: imbiss (Imbiss)"), texte("2027-06-13T18:00"))
+        assertEquals(listOf("60 m weiter: imbiss (Imbiss)"), texte("2027-01-13T22:00"))
+    }
+
+    @Test fun tourUebersteheNeustart() {
+        val o = ort("a", Kategorie.RESTAURANT, 52.52, 13.405, "24/7").copy(kueche = "Pizza", draussen = true, adresse = "Weg 1")
+        val t = Tour(listOf(o, o.copy(id = "b"), o.copy(id = "c")), setOf(Schild.ESSEN, Schild.BAR), 1, true, true, 5)
+        assertEquals(t, tourLesen(tourSchreiben(t)))
+    }
+
+    @Test fun osmZusatzdaten() {
+        fun f(tags: String) = """{"geometry":{"coordinates":[13.4,52.5]},"properties":{"osm_type":"N","osm_id":1,$tags}}"""
+        val l = osmLesen("""{"features":[${f(""""name":"X","amenity":"restaurant","cuisine":"pizza; italian;quatsch","outdoor_seating":"yes"""")},
+            ${f(""""name":null,"leisure":"pitch","sport":"table_tennis"""")},${f(""""name":"Y","leisure":"pitch","sport":"soccer"""")}]}""")
+        assertEquals(listOf(Kategorie.RESTAURANT, Kategorie.TISCHTENNIS), l.map { it.kategorie })
+        assertEquals("Pizza, italienisch", l[0].kueche)
+        assertTrue(l[0].draussen)
+        assertEquals("Tischtennisplatten", l[1].name)
+    }
+
     @Test fun gluecksradHaeltAufDemGezogenenFeld() {
         for (n in 1..12) for (feld in 0 until n) for (start in listOf(0f, 77f, -950f, 3600f)) for (v in listOf(-0.35f, 0f, 0.35f)) {
             val rechts = radZiel(start, feld, n, v, true)

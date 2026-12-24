@@ -59,11 +59,12 @@ private fun App(modell: AppModell) {
     val erlauben = { fragen.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) }
     LaunchedEffect(Unit) { if (!modell.erlaubt.value) erlauben() }
     var rad by rememberSaveable { mutableStateOf(false) }
-    BackHandler(karte || rad) { karte = false; rad = false }
-    val zumKompass = { ort: Ort -> modell.zielSetzen(ort); modell.detail.value = null; karte = false; rad = false }
+    var tour by rememberSaveable { mutableStateOf(false) }
+    BackHandler(karte || rad || tour) { karte = false; rad = false; tour = false }
+    val zumKompass = { ort: Ort -> modell.zielSetzen(ort); modell.detail.value = null; karte = false; rad = false; tour = false }
 
     // Auf der Karte gehört die Farbe zum gewählten Schild, nicht zum Ziel des Kompasses.
-    val schild = if (rad) Schild.JETZT else if (karte) ansicht.filter.schild else ansicht.farbschild
+    val schild = if (rad || tour) Schild.JETZT else if (karte) ansicht.filter.schild else ansicht.farbschild
     val grund by animateColorAsState(Color(schild.farbe), tween(350), label = "grund")
     val schrift by animateColorAsState(Color(schild.schrift), tween(350), label = "schrift")
 
@@ -80,9 +81,10 @@ private fun App(modell: AppModell) {
 
     CompositionLocalProvider(LocalSchildfarbe provides grund) {
         Flaeche(grund, schrift, Modifier.fillMaxSize()) {
-            if (rad) RadSeite(ansicht, erlaubt, erlauben, { rad = false }, { modell.detail.value = it }, zumKompass)
+            if (tour) TourSeite(modell, ansicht, erlaubt, erlauben) { tour = false }
+            else if (rad) RadSeite(ansicht, erlaubt, erlauben, { rad = false }, { modell.detail.value = it }, zumKompass)
             else if (karte) KartenSeite(modell, ansicht, laden, erlaubt, erlauben) { karte = false }
-            else SchildSeite(modell, ansicht, laden, erlaubt, erlauben, { karte = true }) { rad = true }
+            else SchildSeite(modell, ansicht, laden, erlaubt, erlauben, { karte = true }, { rad = true }) { tour = true }
         }
     }
     detail?.let { ort ->

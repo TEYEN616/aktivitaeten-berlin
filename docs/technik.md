@@ -31,6 +31,13 @@ mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nut
 Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die Merkliste liegt nur auf dem Handy
 und geht beim Deinstallieren verloren.
 
+## Zufallstour
+
+Drei Stationen mit höchstens 2, 4 oder 6 km Fußweg (Luftlinie mal 1,3), voraussichtlich offen bei der Ankunft. Eine Station
+gilt ab 40 m als erreicht, wenn der Standort auf 50 m genau ist, sonst per Knopf „Ich bin da“. Das geht nur bei offener App.
+Die laufende Tour liegt bis zu 12 Stunden in `tour.json` auf dem Handy und enthält nur Stationen, nie den eigenen Weg.
+Die Empfehlungen sind allgemeine Vorschläge je Art und Orte im Umkreis von 300 m, keine Bewertungen.
+
 ## Eisbahnen
 
 `app/src/main/assets/eisbahnen.json` ist von Hand recherchiert, mit Quelle und Prüfdatum. Die Termine gelten nur für den

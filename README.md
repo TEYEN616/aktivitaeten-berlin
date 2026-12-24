@@ -22,6 +22,7 @@
 - **Passt jetzt:** Ideen nach Uhrzeit und Jahreszeit
 - **Heute los:** Veranstaltungen in Berlin
 - **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt nur Ideen, die gerade passen
+- **Zufallstour:** Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Spielkarte mit Infos und Empfehlung auf
 
 ## Aufbau
 

@@ -46,6 +46,7 @@ data class Ansicht(
     /** Ziel von Hand oder vom Glücksrad gewählt: Dann zählt seine Art, nicht das Schild in der Leiste. */
     val gewaehlt: Boolean = false,
     val rad: List<Radfeld> = emptyList(),
+    val tourArten: List<Schild> = emptyList(),
 ) {
     /** Farbe des Bildschirms. */
     val farbschild get() = when {
@@ -62,6 +63,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private val daten = Ortsdaten(app)
     private val veranstaltungen = Veranstaltungen(app)
     private val merkliste = Merkliste(app)
+    private val tourspeicher = Tourspeicher(app)
     private val ortung = app.getSystemService(LocationManager::class.java)
     private var eisbahnen = emptyList<Ort>()
     private var bereich: Bereich? = null
@@ -80,6 +82,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private val filter = MutableStateFlow(Filter())
     private val zielwahl = MutableStateFlow(Zielwahl())
     val laden = MutableStateFlow(Ladestand())
+    val tour = MutableStateFlow<Tour?>(null)
     val detail = MutableStateFlow<Ort?>(null)
     val erlaubt = MutableStateFlow(darfOrten())
 
@@ -99,6 +102,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
                 bereich = daten.gespeichert()
                 veranstaltungen.gespeichert()?.let { (tag, liste) -> termineVom = tag; termine = liste }
                 gemerkt.value = merkliste.lesen()
+                tour.value = tourspeicher.lesen()
             }
             bereit = true
             laden.update { it.copy(stand = bereich?.stand) }
@@ -134,6 +138,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     override fun onLocationChanged(location: Location) {
         hier.value = location
         autoLaden()
+        val t = tour.value ?: return
+        val weg = entfernung(Punkt(location.latitude, location.longitude), t.station.punkt)
+        if (!t.aufgedeckt && weg < ANGEKOMMEN && location.accuracy < 50) aufdecken()
     }
 
     override fun onProviderEnabled(provider: String) = Unit
@@ -142,7 +149,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private fun autoLaden() {
         val p = hier.value?.let { Punkt(it.latitude, it.longitude) } ?: return
         val b = bereich
-        val noetig = b == null || System.currentTimeMillis() - b.stand > WOCHE || entfernung(b.mitte, p) > 3000
+        val noetig = b == null || !b.vollstaendig || System.currentTimeMillis() - b.stand > WOCHE || entfernung(b.mitte, p) > 3000
         val gewartet = letzterVersuch == 0L || SystemClock.elapsedRealtime() - letzterVersuch > 10 * 60_000
         if (bereit && noetig && gewartet) aktualisieren()
     }
@@ -196,6 +203,33 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     }
 
     fun zielSetzen(o: Ort) { zielwahl.value = Zielwahl(ort = o) }
+    private fun alleOrte() = gemerkt.value.let { g -> orte.value.let { alle -> alle + g.filter { m -> alle.none { it.id == m.id } } } }
+    private fun merker() = gemerkt.value.mapTo(HashSet()) { it.id }
+    private fun punkt() = hier.value?.let { Punkt(it.latitude, it.longitude) }
+
+    suspend fun tourPlanen(wahl: Set<Schild>, km: Int): Tour? = withContext(Dispatchers.Default) {
+        punkt()?.let { tourPlanen(alleOrte(), wahl, merker(), it, km, LocalDateTime.now()) }
+    }
+
+    fun tourSetzen(t: Tour?) {
+        tour.value = t
+        viewModelScope.launch(schreiber) { runCatching { tourspeicher.schreiben(t) }.onFailure { Log.w("Tour", it) } }
+    }
+
+    fun aufdecken() { tour.value?.let { tourSetzen(it.copy(aufgedeckt = true)) } }
+    fun tourWeiter() { tour.value?.let { tourSetzen(if (it.letzte) null else weiter(it, alleOrte(), merker(), punkt(), LocalDateTime.now())) } }
+
+    /** Einmal pro Tour. Falsch, wenn es in der Nähe nichts anderes gibt; dann bleibt der Versuch erhalten. */
+    fun neuDrehen(): Boolean {
+        val t = tour.value ?: return false
+        val neu = andereStation(t, alleOrte(), merker(), punkt() ?: return false, LocalDateTime.now()) ?: return false
+        tourSetzen(neu.copy(neuGedreht = true))
+        return true
+    }
+
+    suspend fun tourEmpfehlungen(t: Tour): List<String> =
+        withContext(Dispatchers.Default) { empfehlungen(t.station, alleOrte(), t, LocalDateTime.now()) }
+
     fun naechstesZiel() = zielwahl.update { Zielwahl(index = if (it.ort == null) it.index + 1 else 0) }
 }
 
@@ -204,7 +238,7 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     if (hier == null) return Ansicht(jetzt, null, filter, gemerkt = merker)
     // Gemerktes bleibt da, auch wenn es außerhalb des geladenen Bereichs liegt.
     val bekannt = alle.mapTo(HashSet()) { it.id }
-    val orte = alle + gemerkt.filter { it.id !in bekannt }
+    val orte = alle.filter { it.kategorie != Kategorie.TISCHTENNIS } + gemerkt.filter { it.id !in bekannt }
     fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
     val treffer = filtern(orte, hier, filter, jetzt, merker)
     var idee: Idee? = null
@@ -220,5 +254,5 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt) }.orEmpty()
-    return Ansicht(jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null, radfelder(orte, merker, hier, jetzt))
+    return Ansicht(jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null, radfelder(orte, merker, hier, jetzt), tourArten(orte, merker, hier, jetzt))
 }

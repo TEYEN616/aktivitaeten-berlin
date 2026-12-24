@@ -10,7 +10,10 @@ enum class Kategorie(val titel: String) {
     KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel & Sauna"), BADEN("Baden"), TERMIN("Veranstaltung"),
 
     /** Nur aus der Merkliste: Adressen, Graffitis, Läden und Ähnliches. */
-    ANDERES("Gemerkter Ort");
+    ANDERES("Gemerkter Ort"),
+
+    /** Platten im Freien, nur für die Zufallstour. */
+    TISCHTENNIS("Tischtennis");
 
     val schild get() = Schild.entries.first { this in it.kategorien }
 }
@@ -28,7 +31,7 @@ enum class Schild(val titel: String, val farbe: Long, val schrift: Long, vararg 
     BADEN("Baden", 0xFF00707F, 0xFFFFFFFF, Kategorie.BADEN),
     KULTUR("Kultur", 0xFF4A2A9C, 0xFFEFE7FF, Kategorie.KULTUR),
     NATUR("Natur", 0xFFA8D86B, 0xFF17300A, Kategorie.NATUR),
-    SPASS("Spiel & Sauna", 0xFFFF7A1A, 0xFF2B1100, Kategorie.SPASS),
+    SPASS("Spiel & Sauna", 0xFFFF7A1A, 0xFF2B1100, Kategorie.SPASS, Kategorie.TISCHTENNIS),
 }
 
 /** Eislaufen und Baden nur, wenn die Jahreszeit passt. */
@@ -64,6 +67,8 @@ data class Ort(
     /** Nur bei Veranstaltungen gesetzt. */
     val termine: List<Termin> = emptyList(),
     val info: String? = null,
+    val kueche: String? = null,
+    val draussen: Boolean = false,
 ) {
     private val oeffnung by lazy { Oeffnungszeiten.lesen(zeiten) }
 
@@ -153,7 +158,11 @@ fun osmLesen(json: String): List<Ort> = JSONObject(json).getJSONArray("features"
     val lage = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
     val kategorie = kategorie(t) ?: return@mapNotNull null
     if (t.text("access") in setOf("private", "no")) return@mapNotNull null
-    val name = t.text("name") ?: if (kategorie == Kategorie.SPAETI) OHNE_NAMEN else return@mapNotNull null
+    val name = t.text("name") ?: when (kategorie) {
+        Kategorie.SPAETI -> OHNE_NAMEN
+        Kategorie.TISCHTENNIS -> "Tischtennisplatten"
+        else -> return@mapNotNull null
+    }
     val strasse = t.text("addr:street")
     Ort(
         id = t.getString("osm_type") + t.getLong("osm_id"),
@@ -167,8 +176,26 @@ fun osmLesen(json: String): List<Ort> = JSONObject(json).getJSONArray("features"
         },
         link = (t.text("website") ?: t.text("contact:website"))?.takeIf { it.startsWith("http") },
         nurSommer = t.text("amenity") == "biergarten",
+        kueche = kueche(t.text("cuisine")),
+        draussen = t.text("outdoor_seating").let { it != null && it != "no" },
     )
 }
+
+private val KUECHEN = mapOf(
+    "italian" to "italienisch", "pizza" to "Pizza", "pasta" to "Pasta", "german" to "deutsch", "regional" to "regional", "turkish" to "türkisch",
+    "kebab" to "Döner", "falafel" to "Falafel", "lebanese" to "libanesisch", "arab" to "arabisch", "syrian" to "syrisch", "persian" to "persisch",
+    "vietnamese" to "vietnamesisch", "asian" to "asiatisch", "chinese" to "chinesisch", "thai" to "thailändisch", "japanese" to "japanisch",
+    "sushi" to "Sushi", "ramen" to "Ramen", "korean" to "koreanisch", "indian" to "indisch", "greek" to "griechisch", "spanish" to "spanisch",
+    "tapas" to "Tapas", "french" to "französisch", "mexican" to "mexikanisch", "american" to "amerikanisch", "burger" to "Burger",
+    "chicken" to "Hähnchen", "fish" to "Fisch", "seafood" to "Meeresfrüchte", "steak_house" to "Steak", "african" to "afrikanisch",
+    "ethiopian" to "äthiopisch", "georgian" to "georgisch", "russian" to "russisch", "polish" to "polnisch", "balkan" to "vom Balkan",
+    "mediterranean" to "mediterran", "international" to "international", "breakfast" to "Frühstück", "coffee_shop" to "Kaffee",
+    "cake" to "Kuchen", "ice_cream" to "Eis", "sandwich" to "Sandwiches", "soup" to "Suppen", "vegetarian" to "vegetarisch", "vegan" to "vegan",
+)
+
+/** OSM trennt mehrere Küchen mit Semikolon. Unbekannte englische Wörter fallen weg. */
+private fun kueche(t: String?) =
+    t?.split(';')?.mapNotNull { KUECHEN[it.trim()] }?.distinct()?.take(3)?.joinToString(", ")?.ifEmpty { null }
 
 private fun kategorie(t: JSONObject): Kategorie? = when (t.text("amenity")) {
     "bar", "pub", "nightclub", "biergarten" -> Kategorie.BAR
@@ -180,6 +207,7 @@ private fun kategorie(t: JSONObject): Kategorie? = when (t.text("amenity")) {
         t.text("shop") in setOf("kiosk", "convenience") -> Kategorie.SPAETI
         t.text("tourism") in setOf("museum", "gallery") -> Kategorie.KULTUR
         t.text("leisure") == "ice_rink" -> Kategorie.EIS
+        t.text("leisure") == "pitch" && "table_tennis" in t.text("sport").orEmpty() -> Kategorie.TISCHTENNIS
         t.text("leisure") in setOf("swimming_area", "water_park") || t.text("natural") == "beach" -> Kategorie.BADEN
         t.text("leisure") in setOf("park", "nature_reserve") || t.text("tourism") == "viewpoint" -> Kategorie.NATUR
         t.text("leisure") in setOf("bowling_alley", "miniature_golf", "escape_game", "amusement_arcade", "sauna") ->

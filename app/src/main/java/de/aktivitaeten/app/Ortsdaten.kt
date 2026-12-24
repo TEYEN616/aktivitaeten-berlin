@@ -11,8 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Zuletzt geladener Bereich. [mitte] ist der gerundete Punkt, nie der genaue Standort. */
-data class Bereich(val mitte: Punkt, val stand: Long, val orte: List<Ort>)
+/** Zuletzt geladener Bereich. [mitte] ist der gerundete Punkt, nie der genaue Standort. Nicht [vollstaendig]: von einer älteren App-Version. */
+data class Bereich(val mitte: Punkt, val stand: Long, val orte: List<Ort>, val vollstaendig: Boolean = true)
 
 class Ortsdaten(private val context: Context) {
     private val datei = File(context.filesDir, "orte.txt")
@@ -22,8 +22,9 @@ class Ortsdaten(private val context: Context) {
 
     fun gespeichert(): Bereich? = runCatching {
         val (kopf, json) = datei.readText().split("\n", limit = 2)
-        val (lat, lon, stand) = kopf.split(";")
-        Bereich(Punkt(lat.toDouble(), lon.toDouble()), stand.toLong(), osmLesen(json))
+        val teile = kopf.split(";")
+        val (lat, lon, stand) = teile
+        Bereich(Punkt(lat.toDouble(), lon.toDouble()), stand.toLong(), osmLesen(json), teile.getOrNull(3) == FASSUNG)
     }.getOrNull()
 
     /** Lädt den Bereich um den gerundeten Standort. Erst ein vollständiges Ergebnis ersetzt das alte. */
@@ -37,7 +38,7 @@ class Ortsdaten(private val context: Context) {
                 val json = http(SERVER, "data=" + URLEncoder.encode(abfrage(mitte), "UTF-8"), "application/x-www-form-urlencoded")
                 val orte = osmLesen(json).ifEmpty { throw IOException("Keine Orte erhalten") }
                 val stand = System.currentTimeMillis()
-                sicherSchreiben(datei, "${mitte.lat};${mitte.lon};$stand\n$json")
+                sicherSchreiben(datei, "${mitte.lat};${mitte.lon};$stand;$FASSUNG\n$json")
                 return@withContext Bereich(mitte, stand, orte)
             } catch (e: IOException) {
                 fehler = e
@@ -54,9 +55,12 @@ class Ortsdaten(private val context: Context) {
          * shortcut: nur für eine Person gedacht; vor einer Veröffentlichung eigenen Server oder bezahlten Zugang nehmen.
          */
         private const val SERVER = "https://postpass.geofabrik.de/api/interpreter"
+        /** Erhöhen, wenn die Abfrage mehr liefert: Dann lädt die App einmal neu. */
+        private const val FASSUNG = "2"
         private val FELDER = listOf(
             "name", "amenity", "shop", "tourism", "leisure", "natural", "access", "opening_hours", "website",
             "contact:website", "addr:street", "addr:housenumber", "addr:postcode", "addr:city",
+            "cuisine", "outdoor_seating", "sport",
         )
 
         /** Rechteck von rund 9 km in jede Richtung um den gerundeten Punkt. */
@@ -65,6 +69,7 @@ class Ortsdaten(private val context: Context) {
             val spalten = FELDER.joinToString { "tags->>'$it' AS \"$it\"" }
             return """SELECT osm_type, osm_id, $spalten, ST_PointOnSurface(geom) AS geom
 FROM postpass_pointpolygon WHERE geom && ST_MakeEnvelope($box,4326) AND (tags->>'shop' IN ('kiosk','convenience')
+OR (tags->>'leisure' = 'pitch' AND tags->>'sport' LIKE '%table_tennis%')
 OR (tags ? 'name' AND (
 tags->>'amenity' IN ('bar','pub','nightclub','biergarten','restaurant','fast_food','cafe','ice_cream','cinema','theatre')
 OR tags->>'tourism' IN ('museum','gallery','viewpoint')

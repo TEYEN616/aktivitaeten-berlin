@@ -81,6 +81,8 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     return (ideen.take(7) + Radfeld("Von deiner Merkliste", Schild.GEMERKT, auswahl { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT })).filter { it.orte.isNotEmpty() }
 }
 
+private val GEHEIM = Color(0xFF3D64E6)
+
 /** Nachts passt wenig: Dann kommen die Felder mehrfach vor, damit es ein Rad bleibt. */
 fun radFuellen(felder: List<Radfeld>): List<Radfeld> =
     if (felder.isEmpty()) felder else List((6 + felder.size - 1) / felder.size) { felder }.flatten()
@@ -95,7 +97,7 @@ fun radZiel(winkel: Float, feld: Int, anzahl: Int, versatz: Float, rechtsherum: 
     return (ziel + 360f).mod(360f) + runden * 360f
 }
 
-private val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
+val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 
 @Composable
 fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> Unit, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
@@ -163,8 +165,9 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
     }
 }
 
+/** [geheim]: Fragezeichen statt Arten, damit das Rad nichts verrät. */
 @Composable
-private fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, drehen: (Boolean) -> Unit, modifier: Modifier) {
+fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, drehen: (Boolean) -> Unit, modifier: Modifier, geheim: Boolean = false) {
     val rand = LocalSchildfarbe.current
     val zeiger = LocalContentColor.current
     val bilder = Schild.entries.associateWith { painterResource(it.bild) }
@@ -173,7 +176,7 @@ private fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Bool
     val gesperrt by rememberUpdatedState(dreht)
     val start by rememberUpdatedState(drehen)
     var gezogen by remember { mutableFloatStateOf(0f) }
-    val beschreibung = "Glücksrad mit " + felder.map { it.titel }.distinct().joinToString(", ")
+    val beschreibung = if (geheim) "Glücksrad mit geheimen Zielen" else "Glücksrad mit " + felder.map { it.titel }.distinct().joinToString(", ")
     Canvas(
         modifier.semantics { contentDescription = beschreibung }.pointerInput(Unit) {
             detectDragGestures(
@@ -193,8 +196,13 @@ private fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Bool
         val ecke = Offset(center.x - r, center.y - r)
         felder.forEachIndexed { i, f ->
             rotate(winkel.value + i * bogen) {
-                drawArc(Color(f.schild.farbe), -90f - bogen / 2, bogen, true, ecke, Size(2 * r, 2 * r))
+                drawArc(if (geheim && i % 2 == 1) GEHEIM else Color(f.schild.farbe), -90f - bogen / 2, bogen, true, ecke, Size(2 * r, 2 * r))
                 val schrift = Color(f.schild.schrift)
+                if (geheim) {
+                    val t = messer.measure("?", TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 44.dp.toSp()))
+                    drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - r * 0.8f))
+                    return@rotate
+                }
                 val g = 34.dp.toPx()
                 translate(center.x - g / 2, center.y - r * 0.8f) {
                     with(bilder.getValue(f.schild)) { draw(Size(g, g), colorFilter = ColorFilter.tint(schrift)) }
