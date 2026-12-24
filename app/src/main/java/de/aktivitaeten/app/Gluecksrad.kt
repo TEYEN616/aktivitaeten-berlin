@@ -136,7 +136,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
         Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         val unten = felder[radFeld(winkel.value, felder.size)]
         val fund = ergebnis
-        // Feste Mindesthöhe, damit das Rad beim Ergebnis nicht springt.
+        // Feste Mindesthöhen, damit das Rad beim Drehen nicht springt.
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 124.dp)) {
             Text(unten.titel, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (fund == null) {
@@ -151,7 +151,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
                 }
             }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (fund != null) Knopf("Pfeil dorthin", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
             if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
         }
@@ -191,11 +191,11 @@ private fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Bool
                 drawArc(Color(f.schild.farbe), -90f - bogen / 2, bogen, true, ecke, Size(2 * r, 2 * r))
                 val schrift = Color(f.schild.schrift)
                 val g = 34.dp.toPx()
-                translate(center.x - g / 2, center.y - r * 0.86f) {
+                translate(center.x - g / 2, center.y - r * 0.8f) {
                     with(bilder.getValue(f.schild)) { draw(Size(g, g), colorFilter = ColorFilter.tint(schrift)) }
                 }
                 val t = messer.measure(f.schild.titel, TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 17.dp.toSp()))
-                drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - r * 0.86f + g + 2.dp.toPx()))
+                drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - r * 0.8f + g + 2.dp.toPx()))
             }
         }
         // Trennlinien zuletzt, sonst übermalt sie das nächste Feld.
