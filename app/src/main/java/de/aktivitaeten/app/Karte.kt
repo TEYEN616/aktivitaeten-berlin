@@ -6,8 +6,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -55,7 +62,7 @@ import org.maplibre.geojson.Point
 private val BERLIN = LatLng(52.52, 13.405)
 
 @Composable
-fun Karte(modell: AppModell, a: Ansicht, modifier: Modifier) {
+fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, modifier: Modifier) {
     val context = LocalContext.current
     val dunkel = isSystemInDarkTheme()
     var karte by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -131,6 +138,13 @@ fun Karte(modell: AppModell, a: Ansicht, modifier: Modifier) {
 
     Box(modifier) {
         AndroidView({ ansicht }, Modifier.fillMaxSize())
+        SmallFloatingActionButton(
+            onClick = { if (!laden.laedt) modell.aktualisieren(vonHand = true) },
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+        ) {
+            if (laden.laedt) CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = "Orte werden geladen" }, LocalContentColor.current, 2.dp)
+            else Icon(painterResource(R.drawable.ic_neu_laden), "Orte aktualisieren")
+        }
         a.hier?.let { hier ->
             FloatingActionButton(
                 onClick = { karte?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(hier.lat, hier.lon), 14.5)) },

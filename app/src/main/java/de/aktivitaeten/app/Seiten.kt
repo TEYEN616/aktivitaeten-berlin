@@ -184,9 +184,9 @@ private fun Leer(f: Filter, laden: Ladestand, modifier: Modifier = Modifier) {
         f.nurOffen -> "Gerade nichts sicher geöffnet. Tippe auf „Offen“, um alle zu sehen."
         f.schild == Schild.GEMERKT -> "Noch nichts gemerkt. Öffne einen Ort und tippe auf „Merken“."
         f.schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
-        f.schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe unter „Karte“ auf „Aktualisieren“."
+        f.schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe auf der Karte oben rechts auf den Kreispfeil."
         laden.laedt -> "Orte werden geladen …"
-        laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe unter „Karte“ auf „Aktualisieren“."
+        laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe auf der Karte oben rechts auf den Kreispfeil."
         else -> "Hier in der Nähe nichts gefunden. Wähle unten ein anderes Schild."
     }
     Box(modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
@@ -200,7 +200,7 @@ fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
     var liste by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         when {
-            !liste -> Karte(modell, a, Modifier.weight(1f).fillMaxWidth())
+            !liste -> Karte(modell, a, laden, Modifier.weight(1f).fillMaxWidth())
             a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f).statusBarsPadding())
             a.treffer.isEmpty() -> Leer(a.filter, laden, Modifier.weight(1f).statusBarsPadding())
             else -> Flaeche(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.onBackground, Modifier.weight(1f)) {
@@ -214,7 +214,7 @@ fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
             if (liste) Knopf("Karte", R.drawable.ic_karte) { liste = false } else Knopf("Liste", R.drawable.ic_liste) { liste = true }
             Knopf("Offen", gewaehlt = a.filter.nurOffen, klick = modell::nurOffeneUmschalten)
         }
-        DatenZeile(laden) { modell.aktualisieren(vonHand = true) }
+        DatenZeile(laden)
         SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding(), aufKarte = true)
     }
 }

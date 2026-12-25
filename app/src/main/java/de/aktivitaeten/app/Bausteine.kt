@@ -32,7 +32,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -40,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -210,32 +208,27 @@ fun OrtZeile(t: Treffer, jetzt: LocalDateTime, klick: () -> Unit) {
     }
 }
 
-/** Stand der Daten mit der vorgeschriebenen Nennung von OpenStreetMap. */
+/** Vorgeschriebene Nennung der Datenquellen, darüber nur bei Bedarf ein Hinweis zum Laden. */
 @Composable
-fun DatenZeile(l: Ladestand, aktualisieren: () -> Unit) {
+fun DatenZeile(l: Ladestand) {
     val context = LocalContext.current
     val zeit = l.stand?.let {
         DateTimeFormatter.ofPattern("d.M., H:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
     }
-    val text = when {
-        l.laedt -> "Orte werden geladen …"
+    val hinweis = when {
+        l.laedt -> null
         l.fehler && zeit != null -> "Ortsdienst gerade nicht erreichbar. Gespeicherte Orte vom $zeit."
         l.fehler -> "Ortsdienst gerade nicht erreichbar. Nur die Eisbahnen sind da."
-        zeit != null -> "Orte vom $zeit"
-        else -> "Bisher nur die Eisbahnen geladen"
+        zeit == null -> "Bisher nur die Eisbahnen geladen"
+        else -> null
     }
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(text, style = MaterialTheme.typography.bodySmall)
-            Text(
-                "Daten © OpenStreetMap (ODbL), kulturdaten.berlin (CC BY)",
-                Modifier.clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") },
-                style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.Underline,
-            )
-        }
-        TextButton(aktualisieren, enabled = !l.laedt, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {
-            Text("Aktualisieren")
-        }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp)) {
+        if (hinweis != null) Text(hinweis, style = MaterialTheme.typography.bodySmall)
+        Text(
+            "© OpenStreetMap (ODbL), kulturdaten.berlin (CC BY)",
+            Modifier.clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") },
+            style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.Underline,
+        )
     }
 }
 
