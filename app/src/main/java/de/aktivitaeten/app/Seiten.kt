@@ -7,8 +7,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,11 +29,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -143,18 +141,14 @@ private fun schildStatus(o: Ort, a: Ansicht): String {
 
 @Composable
 fun Pfeil(blick: Float, richtung: Double, da: Boolean, modifier: Modifier) {
-    // Fortlaufender Winkel, damit der Pfeil über Norden den kurzen Weg nimmt.
-    val winkel = remember { Animatable((richtung - blick).toFloat()) }
-    LaunchedEffect(blick, richtung) {
-        winkel.animateTo(winkel.value + drehung(winkel.value.toDouble(), richtung - blick).toFloat(), spring(stiffness = 120f))
-    }
     val farbe = LocalContentColor.current
     val beschreibung = if (da) "Ziel erreicht" else "Ziel im ${himmelsrichtung(richtung)}"
     Canvas(modifier.semantics { contentDescription = beschreibung }) {
         val r = size.minDimension / 2
         if (da) return@Canvas drawCircle(farbe, r * 0.6f)
         fun p(x: Float, y: Float) = Offset(center.x + x * r, center.y + y * r)
-        rotate(winkel.value) {
+        // Ohne Animation: Sie hinkt beim Drehen hinterher, der Sensorwert ist schon geglättet.
+        rotate((richtung - blick).toFloat()) {
             // Alle Ecken liegen im Kreis, so wird beim Drehen nichts abgeschnitten.
             val ecken = listOf(p(0f, -1f), p(0.77f, -0.12f), p(0.27f, -0.12f), p(0.27f, 0.96f), p(-0.27f, 0.96f), p(-0.27f, -0.12f), p(-0.77f, -0.12f))
             drawPath(Path().apply { ecken.forEachIndexed { i, e -> if (i == 0) moveTo(e.x, e.y) else lineTo(e.x, e.y) }; close() }, farbe)
@@ -224,12 +218,12 @@ data class Kompass(val grad: Float = 0f, val vorhanden: Boolean = true, val unge
 /** Blickrichtung gegen geografisch Nord; der Standort gleicht die magnetische Missweisung aus. */
 @Composable
 fun rememberKompass(standort: Location?): State<Kompass> {
-    val abweichung = standort?.let {
-        GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), System.currentTimeMillis()).declination
-    } ?: 0f
+    val abweichung by rememberUpdatedState(remember(standort) {
+        standort?.let { GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), System.currentTimeMillis()).declination } ?: 0f
+    })
     val sensoren = LocalContext.current.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     val stand = remember { mutableStateOf(Kompass()) }
-    DisposableEffect(abweichung) {
+    DisposableEffect(Unit) {
         val sensor = sensoren.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val hoerer = object : SensorEventListener {
             val matrix = FloatArray(9)
@@ -245,7 +239,7 @@ fun rememberKompass(standort: Location?): State<Kompass> {
             }
         }
         if (sensor == null) stand.value = Kompass(vorhanden = false)
-        else sensoren.registerListener(hoerer, sensor, SensorManager.SENSOR_DELAY_UI)
+        else sensoren.registerListener(hoerer, sensor, SensorManager.SENSOR_DELAY_GAME)
         onDispose { sensoren.unregisterListener(hoerer) }
     }
     return stand
