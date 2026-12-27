@@ -28,8 +28,15 @@ Der genaue Standort bleibt auf dem Handy. Postpass bekommt nur ein Rechteck um e
 OpenFreeMap die angesehenen Kartenkacheln. Orte werden neu geladen, wenn sie älter als eine Woche sind oder man sich
 mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nutzbar. Keine Analyse, kein Backup.
 
-Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die Merkliste liegt nur auf dem Handy
-und geht beim Deinstallieren verloren.
+Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die erkundeten Orte liegen nur
+auf dem Handy und gehen beim Deinstallieren verloren.
+
+## Erkundete Orte
+
+Gespeicherte Orte gelten als erkundet und gut, egal von wem der Tipp kam. Sie sind empfehlenswerter als unbekannte:
+Beim Kompass und bei „Passt jetzt“ dürfen sie bis zu 1 km weiter weg sein, Glücksrad und Zufallstour nehmen sie bei jedem
+zweiten Los zuerst. Geschlossenes bleibt außen vor, die Liste ist weiter nach Entfernung sortiert.
+Teilen mit anderen gibt es nicht.
 
 ## Zufallstour
 
@@ -37,6 +44,12 @@ Drei Stationen mit höchstens 2, 4 oder 6 km Fußweg (Luftlinie mal 1,3), voraus
 gilt ab 40 m als erreicht, wenn der Standort auf 50 m genau ist, sonst per Knopf „Ich bin da“. Das geht nur bei offener App.
 Die laufende Tour liegt bis zu 12 Stunden in `tour.json` auf dem Handy und enthält nur Stationen, nie den eigenen Weg.
 Die Empfehlungen sind allgemeine Vorschläge je Art und Orte im Umkreis von 300 m, keine Bewertungen.
+
+## Kiez-Tour
+
+`app/src/main/assets/kiez_boxhagener_platz.json` enthält 11 von Hand recherchierte Stationen mit eigenen Texten, Quellen und
+Prüfdatum. Je Tour werden bis zu 6 zum Thema gelost und nach dem kürzesten Weg geordnet, Stationen unter 120 m Abstand
+kommen nie zusammen vor. Alles läuft offline. Orte des Gedenkens (`ruhig`) erscheinen ohne Spielkarte, Drehung und Vibration.
 
 ## Eisbahnen
 

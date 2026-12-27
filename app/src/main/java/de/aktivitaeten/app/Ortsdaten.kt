@@ -20,6 +20,8 @@ class Ortsdaten(private val context: Context) {
     fun eisbahnen(): List<Ort> =
         eisbahnenLesen(context.assets.open("eisbahnen.json").use { it.reader().readText() })
 
+    fun kiez(): Kiez = kiezLesen(context.assets.open("kiez_boxhagener_platz.json").use { it.reader().readText() })
+
     fun gespeichert(): Bereich? = runCatching {
         val (kopf, json) = datei.readText().split("\n", limit = 2)
         val teile = kopf.split(";")

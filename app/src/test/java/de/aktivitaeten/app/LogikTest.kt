@@ -135,6 +135,87 @@ class LogikTest {
         assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
     }
 
+    @Test fun erkundetesHatVorrang() {
+        val jetzt = zeit("2026-11-18T21:00")
+        val nah = ort("nah", Kategorie.BAR, 52.521, 13.405, "24/7") // 110 m
+        val gut = ort("gut", Kategorie.BAR, 52.528, 13.405, "24/7") // 890 m
+        fun bar(o: List<Ort>, erkundet: Set<String>) = vorschlaege(o, mitte, jetzt, erkundet).first { it.idee.kategorie == Kategorie.BAR }.ort?.id
+        assertEquals("nah", bar(listOf(nah, gut), emptySet()))
+        assertEquals("gut", bar(listOf(nah, gut), setOf("gut")))
+        // Mehr als 1 km Umweg ist es nicht wert, und Geschlossenes hilft niemandem.
+        assertEquals("nah", bar(listOf(nah, gut.copy(punkt = Punkt(52.531, 13.405))), setOf("gut")))
+        assertEquals("nah", bar(listOf(nah, gut.copy(zeiten = "Mo-Su off")), setOf("gut")))
+        // Die Liste bleibt nach echter Entfernung sortiert.
+        assertEquals(listOf("nah", "gut"), filtern(listOf(gut, nah), mitte, Filter(Schild.BAR), jetzt, setOf("gut")).map { it.ort.id })
+        // Auf dem Weg steht je Art der erkundete Ort.
+        val ziel = ort("ziel", Kategorie.KULTUR, 52.54, 13.405)
+        assertEquals(listOf("nah"), aufDemWeg(listOf(nah, gut, ziel), mitte, ziel, jetzt).map { it.ort.id })
+        assertEquals(listOf("gut"), aufDemWeg(listOf(nah, gut, ziel), mitte, ziel, jetzt, gemerkt = setOf("gut")).map { it.ort.id })
+    }
+
+    @Test fun losZiehtErkundetesOefterAberNichtImmer() {
+        val zahlen = (1..20).toList()
+        fun quote(erkundet: Set<Int>) = (1..2000).count { mischen(zahlen, kotlin.random.Random(it)) { z -> z in erkundet }.first() == 7 } / 2000.0
+        assertTrue(quote(setOf(7)) in 0.45..0.60)
+        assertTrue(quote(emptySet()) in 0.02..0.09)
+        assertEquals(zahlen, mischen(zahlen) { it == 7 }.sorted())
+        // Auch die Zufallstour kommt öfter an erkundeten Orten vorbei.
+        val orte = (0 until 100).map { ort("o$it", Kategorie.BAR, 52.512 + (it / 10) * 0.002, 13.39 + (it % 10) * 0.0035, "24/7") }
+        val gut = setOf("o33", "o47", "o62", "o76")
+        fun treffer(erkundet: Set<String>) = (1..200).sumOf { saat ->
+            tourPlanen(orte, setOf(Schild.BAR), erkundet, mitte, 4, zeit("2027-01-13T21:00"), kotlin.random.Random(saat))!!.stationen.count { it.id in gut }
+        }
+        val mit = treffer(gut)
+        assertTrue("$mit", mit > 3 * treffer(emptySet()) && mit < 600)
+    }
+
+    private val boxi = kiezLesen(File("src/main/assets/kiez_boxhagener_platz.json").readText())
+
+    @Test fun recherchierteKiezStationen() {
+        assertEquals(11, boxi.stationen.map { it.id }.toSet().size)
+        assertEquals(3, boxi.stationen.count { it.kiez!!.ruhig })
+        val platz = boxi.stationen.first { it.id == "kiez/boxhagener-platz" }.punkt
+        for (o in boxi.stationen) {
+            val k = o.kiez!!
+            assertTrue(o.id, entfernung(platz, o.punkt) < 800)
+            assertTrue(o.id, k.themen.isNotEmpty() && k.tipp.isNotBlank() && o.info!!.length in 100..300)
+            assertTrue(o.id, k.quellen.isNotEmpty() && k.quellen.all { it.name.isNotBlank() && it.url.startsWith("https://") })
+            // Speichern und Neustart behalten Text und Quellen.
+            assertEquals(o, ortLesen(j(ortSchreiben(o).toString())))
+        }
+        // Ein später gestrichenes Thema darf die Datei der gespeicherten Orte nicht unlesbar machen.
+        assertTrue(kiezinfoLesen(j("""{"themen":["GIBTSNICHT"]}""")).themen.isEmpty())
+    }
+
+    @Test fun kiezTour() {
+        for (thema in listOf(null) + Thema.entries) for (saat in 1..60) for (start in listOf(boxi.stationen[0].punkt, mitte)) {
+            val t = kiezTourPlanen(boxi, thema, emptySet(), start, kotlin.random.Random(saat))
+            assertEquals("$thema", if (thema == Thema.KULTUR) 3 else 6, t.stationen.size)
+            assertTrue(t.stationen.all { thema == null || thema in it.kiez!!.themen })
+            assertFalse(t.stationen.map { it.name }.containsAll(listOf("Mainzer Straße", "Verheißungskirche")))
+            // Ab der ersten Station bleibt es ein Spaziergang.
+            assertTrue(weglaenge(t.station.punkt, t.stationen) * UMWEG < 3500)
+            assertTrue(weglaenge(start, t.stationen) <= weglaenge(start, t.stationen.reversed()))
+            assertEquals(t, tourLesen(tourSchreiben(t)))
+        }
+        // Die nächste Station wird nie getauscht, auch nachts nicht.
+        val t = kiezTourPlanen(boxi, null, emptySet(), mitte, kotlin.random.Random(1))
+        val bar = ort("bar", Kategorie.BAR, t.stationen[1].punkt.lat + 0.001, t.stationen[1].punkt.lon, "24/7")
+        val n = weiter(t, listOf(bar), emptySet(), t.station.punkt, zeit("2027-01-13T03:00"))
+        assertEquals(t.stationen, n.stationen)
+        assertEquals(1, n.stelle)
+    }
+
+    @Test fun gedenkenOhneKneipentipps() {
+        val abend = zeit("2027-01-13T21:00")
+        for (o in boxi.stationen) {
+            val bar = ort("bar", Kategorie.BAR, o.punkt.lat + 0.001, o.punkt.lon, "24/7")
+            val tipps = empfehlungen(o, listOf(bar), Tour(listOf(o), emptySet()), abend)
+            assertEquals(o.id, if (o.kiez!!.ruhig) 1 else 2, tipps.size)
+            assertEquals(o.kiez!!.tipp, tipps[0])
+        }
+    }
+
     @Test fun biergartenNurImSommerSicher() {
         val b = ort("b", Kategorie.BAR, 52.5, 13.4, "Mo-Su 12:00-22:00").copy(nurSommer = true)
         assertEquals(Status.UNBEKANNT, b.status(zeit("2026-12-24T14:00")))
@@ -322,6 +403,9 @@ class LogikTest {
         fun texte(s: String) = empfehlungen(bar, listOf(bar, spaeter, platte, imbiss), t, zeit(s)).drop(1)
         assertEquals(listOf("170 m weiter: Tischtennisplatten", "60 m weiter: imbiss (Imbiss)"), texte("2027-06-13T18:00"))
         assertEquals(listOf("60 m weiter: imbiss (Imbiss)"), texte("2027-01-13T22:00"))
+        val besser = ort("besser", Kategorie.IMBISS, 52.522, 13.405, "24/7")
+        val tipps = empfehlungen(bar, listOf(bar, spaeter, imbiss, besser), t, zeit("2027-01-13T22:00"), setOf("besser"))
+        assertEquals(listOf("220 m weiter: besser (Imbiss, erkundet)"), tipps.drop(1))
     }
 
     @Test fun tourUebersteheNeustart() {

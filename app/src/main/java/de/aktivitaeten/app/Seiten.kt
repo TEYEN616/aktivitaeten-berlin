@@ -134,7 +134,7 @@ fun kompassHinweis(standort: Location?, kompass: Kompass): String? {
 }
 
 private fun schildStatus(o: Ort, a: Ansicht): String {
-    val text = statusText(o, a.jetzt)
+    val text = (if (o.id in a.gemerkt) "erkundet, " else "") + statusText(o, a.jetzt)
     if (o.termine.isNotEmpty() || o.status(a.jetzt) != Status.ZU) return text
     return "$text, morgen: ${o.heuteText(a.jetzt.toLocalDate().plusDays(1))}"
 }
@@ -167,7 +167,7 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
                     Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineSmall,
                 )
             }
-            items(a.aufDemWeg, key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt) { klick(t.ort) } }
+            items(a.aufDemWeg, key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt, t.ort.id in a.gemerkt) { klick(t.ort) } }
         }
     }
 }
@@ -176,7 +176,7 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
 private fun Leer(f: Filter, laden: Ladestand, modifier: Modifier = Modifier) {
     val rat = when {
         f.nurOffen -> "Gerade nichts sicher geöffnet. Tippe auf „Offen“, um alle zu sehen."
-        f.schild == Schild.GEMERKT -> "Noch nichts gemerkt. Öffne einen Ort und tippe auf „Merken“."
+        f.schild == Schild.GEMERKT -> "Noch nichts erkundet. Öffne einen Ort, der gut war, und tippe auf „Speichern“."
         f.schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
         f.schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe auf der Karte oben rechts auf den Kreispfeil."
         laden.laedt -> "Orte werden geladen …"
@@ -199,7 +199,7 @@ fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
             a.treffer.isEmpty() -> Leer(a.filter, laden, Modifier.weight(1f).statusBarsPadding())
             else -> Flaeche(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.onBackground, Modifier.weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-                    items(a.treffer.take(200), key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt) { modell.detail.value = t.ort } }
+                    items(a.treffer.take(200), key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt, t.ort.id in a.gemerkt) { modell.detail.value = t.ort } }
                 }
             }
         }

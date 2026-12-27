@@ -2,6 +2,7 @@ package de.aktivitaeten.app
 
 import java.time.LocalDateTime
 import kotlin.math.max
+import kotlin.random.Random
 
 /** Eine Idee mit Jahres- und Uhrzeitfenster. [von] > [bis] heißt: über Mitternacht. */
 data class Idee(
@@ -48,11 +49,23 @@ data class Vorschlag(val idee: Idee, val ort: Ort?, val entfernung: Double?)
 /** So viel weiter darf ein sicher offener Ort weg sein als einer mit unbekannten Zeiten. */
 const val VORTEIL_OFFEN = 2000.0
 
-/** Passende Ideen, je mit dem nächsten Ort. */
-fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime): List<Vorschlag> =
+/** Gespeicherte Orte sind erkundet und für gut befunden. So viel weiter dürfen sie weg sein als ein unbekannter Ort. */
+const val VORTEIL_ERKUNDET = 1000.0
+
+/** Entfernung für die Rangfolge: Erkundetes rückt vor. Angezeigt wird immer die echte Entfernung. */
+fun rang(t: Treffer, erkundet: Set<String>) = t.entfernung - if (t.ort.id in erkundet) VORTEIL_ERKUNDET else 0.0
+
+/** Jedes zweite Los nimmt Erkundetes zuerst, sonst bleibt es eine Überraschung. */
+fun <T> mischen(liste: List<T>, zufall: Random = Random, erkundet: (T) -> Boolean): List<T> {
+    val gemischt = liste.shuffled(zufall)
+    return if (zufall.nextBoolean()) gemischt.sortedByDescending(erkundet) else gemischt
+}
+
+/** Passende Ideen, je mit dem besten Ort: nah, möglichst offen und möglichst schon erkundet. */
+fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Vorschlag> =
     IDEEN.filter { it.passt(jetzt) }.map { idee ->
         val auswahl = orte.filter { it.kategorie == idee.kategorie && it.lohntJetzt(jetzt) }.map { o ->
-            val nachteil = if (o.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN
+            val nachteil = (if (o.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN) - if (o.id in gemerkt) VORTEIL_ERKUNDET else 0.0
             Triple(o, nachteil, hier?.let { entfernung(it, o.punkt) })
         }
         val bester = auswahl.minByOrNull { it.second + (it.third ?: 0.0) }
@@ -88,16 +101,16 @@ fun filtern(orte: List<Ort>, hier: Punkt, f: Filter, jetzt: LocalDateTime, gemer
 
 /**
  * Andere Orte ungefähr in Richtung des Ziels, höchstens etwas weiter weg als das Ziel.
- * Erst je Kategorie der nächste, damit nicht fünf Restaurants untereinander stehen.
+ * Je Kategorie nur einer, damit nicht fünf Restaurants untereinander stehen: ein erkundeter, sonst der nächste.
  */
-fun aufDemWeg(orte: List<Ort>, hier: Punkt, ziel: Ort, jetzt: LocalDateTime, anzahl: Int = 5): List<Treffer> {
+fun aufDemWeg(orte: List<Ort>, hier: Punkt, ziel: Ort, jetzt: LocalDateTime, anzahl: Int = 5, gemerkt: Set<String> = emptySet()): List<Treffer> {
     val kurs = richtung(hier, ziel.punkt)
     val grenze = max(entfernung(hier, ziel.punkt), 1500.0)
     return orte.asSequence()
         .filter { it.id != ziel.id }
         .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
         .filter { it.entfernung <= grenze && gleicheRichtung(kurs, it.richtung) && it.ort.lohntJetzt(jetzt) }
-        .sortedBy { it.entfernung }
+        .sortedWith(compareBy({ it.ort.id !in gemerkt }, { it.entfernung }))
         .distinctBy { it.ort.kategorie }
         .sortedBy { it.ort.kategorie == ziel.kategorie }
         .take(anzahl)

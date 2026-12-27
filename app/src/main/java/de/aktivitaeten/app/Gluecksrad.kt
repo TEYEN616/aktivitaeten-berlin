@@ -64,21 +64,21 @@ import kotlinx.coroutines.launch
 /** [orte]: die Auswahl, aus der das Los zieht. */
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
-/** So weit darf ein gemerkter Ort weg sein, damit ihn das Rad zieht: einmal quer durch die Stadt, nicht bis Paris. */
+/** So weit darf ein erkundeter Ort weg sein, damit ihn das Rad zieht: einmal quer durch die Stadt, nicht bis Paris. */
 private const val RADIUS_GEMERKT = 35_000.0
 
-/** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu Passendes von der Merkliste. */
+/** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu Passendes aus den erkundeten Orten. */
 fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> {
     fun auswahl(passt: (Ort) -> Boolean) = orte
         .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
         .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-        .sortedBy { it.entfernung + if (it.ort.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN }
+        .sortedBy { rang(it, gemerkt) + if (it.ort.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN }
     val passend = IDEEN.filter { it.passt(jetzt) }
     val arten = passend.map { it.kategorie }
     val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
         .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl { it.kategorie == idee.kategorie }.take(8)) }
-    return (ideen.take(7) + Radfeld("Von deiner Merkliste", Schild.GEMERKT, auswahl { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT })).filter { it.orte.isNotEmpty() }
+    return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, auswahl { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT })).filter { it.orte.isNotEmpty() }
 }
 
 private val GEHEIM = Color(0xFF3D64E6)
@@ -107,6 +107,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
     val winkel = remember { Animatable(0f) }
     val lauf = rememberCoroutineScope()
     val fuehlen = LocalHapticFeedback.current
+    val gemerkt by rememberUpdatedState(a.gemerkt)
 
     // Beim Drehen und solange ein Ergebnis steht, darf sich das Rad nicht unter dem Zeiger ändern.
     LaunchedEffect(a.rad, dreht, ergebnis) { if (!dreht && ergebnis == null) felder = radFuellen(a.rad) }
@@ -124,7 +125,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
             lauf.launch {
                 val feld = Random.nextInt(neu.size)
                 winkel.animateTo(radZiel(winkel.value, feld, neu.size, Random.nextFloat() * 0.7f - 0.35f, rechtsherum), tween(4500, easing = AUSROLLEN))
-                ergebnis = neu[feld].orte.random()
+                ergebnis = mischen(neu[feld].orte) { it.ort.id in gemerkt }.first()
                 dreht = false
             }
         }

@@ -33,6 +33,7 @@ data class Tour(
 ) {
     val station get() = stationen[stelle]
     val letzte get() = stelle == stationen.lastIndex
+    val imKiez get() = station.kiez != null
 
     /** Geschätzter Fußweg bis zum Ende. */
     fun rest(hier: Punkt) = weglaenge(hier, stationen.drop(stelle)) * UMWEG
@@ -62,7 +63,7 @@ fun tourArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     return schilder(jetzt.monthValue).filter { s -> nah.any { it.gehoertZu(s, gemerkt) } }
 }
 
-/** Zieht erst die Art und dann den Ort, sonst gewinnen immer die Restaurants. Noch nicht besuchte Arten zuerst. */
+/** Zieht erst die Art und dann den Ort, sonst gewinnen immer die Restaurants. Noch nicht besuchte Arten zuerst, Erkundetes bevorzugt. */
 private fun ziehen(
     orte: List<Ort>, wahl: Set<Schild>, gemerkt: Set<String>, von: Punkt, weit: Double, ankunft: (Double) -> LocalDateTime,
     bisher: List<Ort>, zufall: Random,
@@ -70,7 +71,7 @@ private fun ziehen(
     val nah = orte.filter { o -> entfernung(von, o.punkt) in MINDESTABSTAND..weit && bisher.none { entfernung(it.punkt, o.punkt) < MINDESTABSTAND } }
     val (alt, neu) = wahl.shuffled(zufall).partition { s -> bisher.any { it.gehoertZu(s, gemerkt) } }
     return (neu + alt).firstNotNullOfOrNull { s ->
-        nah.filter { it.gehoertZu(s, gemerkt) }.shuffled(zufall).firstOrNull { geeignet(it, ankunft(entfernung(von, it.punkt))) }
+        mischen(nah.filter { it.gehoertZu(s, gemerkt) }, zufall) { it.id in gemerkt }.firstOrNull { geeignet(it, ankunft(entfernung(von, it.punkt))) }
     }
 }
 
@@ -112,16 +113,17 @@ fun andereStation(t: Tour, orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, j
     return t.copy(stationen = bisher.toMutableList().also { it[t.stelle] = neu })
 }
 
-/** Nächste Station. Hat sie inzwischen zu, weil man länger geblieben ist, kommt möglichst eine andere. */
+/** Nächste Station. Eine Kiez-Tour bleibt, wie sie ist. Hat sie inzwischen zu, weil man länger geblieben ist, kommt möglichst eine andere. */
 fun weiter(t: Tour, orte: List<Ort>, gemerkt: Set<String>, hier: Punkt?, jetzt: LocalDateTime): Tour {
     val n = t.copy(stelle = t.stelle + 1, aufgedeckt = false)
-    if (hier == null || geeignet(n.station, jetzt.plusMinutes(gehzeit(entfernung(hier, n.station.punkt))))) return n
+    if (t.imKiez || hier == null || geeignet(n.station, jetzt.plusMinutes(gehzeit(entfernung(hier, n.station.punkt))))) return n
     return andereStation(n, orte, gemerkt, hier, jetzt) ?: n
 }
 
 /** Ein Vorschlag für den Ort selbst, dann bis zu zwei Orte nebenan. Andere Stationen der Tour verrät er nicht. */
-fun empfehlungen(o: Ort, orte: List<Ort>, tour: Tour, jetzt: LocalDateTime): List<String> {
-    val hier = when (o.kategorie) {
+fun empfehlungen(o: Ort, orte: List<Ort>, tour: Tour, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<String> {
+    if (o.kiez?.ruhig == true) return listOf(o.kiez.tipp)
+    val hier = o.kiez?.tipp ?: when (o.kategorie) {
         Kategorie.SPAETI -> "Hol dir etwas auf die Hand und nimm es mit auf den Weg."
         Kategorie.BAR -> "Frag an der Bar, was hier am liebsten getrunken wird. Alkoholfrei zählt genauso."
         Kategorie.RESTAURANT, Kategorie.IMBISS -> "Frag nach dem Gericht, das hier am häufigsten bestellt wird."
@@ -139,11 +141,11 @@ fun empfehlungen(o: Ort, orte: List<Ort>, tour: Tour, jetzt: LocalDateTime): Lis
         .filter { it.id !in stationen && it.kategorie != o.kategorie }
         .map { it to entfernung(o.punkt, it.punkt) }
         .filter { (n, weg) -> weg <= 300 && geeignet(n, jetzt) }
-        .sortedWith(compareBy({ it.first.kategorie != Kategorie.TISCHTENNIS }, { it.second }))
+        .sortedWith(compareBy({ it.first.kategorie != Kategorie.TISCHTENNIS }, { it.first.id !in gemerkt }, { it.second }))
         .distinctBy { it.first.kategorie }
         .take(2)
         .map { (n, weg) ->
-            val art = if (n.kategorie == Kategorie.TISCHTENNIS) "" else " (${n.kategorie.titel})"
+            val art = if (n.kategorie == Kategorie.TISCHTENNIS) "" else " (${n.kategorie.titel}${if (n.id in gemerkt) ", erkundet" else ""})"
             "${entfernungText(maxOf(weg, 10.0))} weiter: ${n.name}$art"
         }
     return listOf(hier) + nebenan

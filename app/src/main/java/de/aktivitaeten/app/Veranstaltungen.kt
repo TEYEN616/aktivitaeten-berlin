@@ -181,7 +181,7 @@ class Veranstaltungen(private val context: Context) {
     }
 }
 
-/** Die Merkliste liegt nur auf dem Handy. */
+/** Die erkundeten Orte. Sie liegen nur auf dem Handy; der Dateiname bleibt, damit nichts verloren geht. */
 class Merkliste(context: Context) {
     private val datei = File(context.filesDir, "gemerkt.json")
 
@@ -202,7 +202,7 @@ class Merkliste(context: Context) {
 fun ortSchreiben(o: Ort): JSONObject = JSONObject()
     .put("id", o.id).put("name", o.name).put("kategorie", o.kategorie.name).put("lat", o.punkt.lat).put("lon", o.punkt.lon)
     .put("zeiten", o.zeiten).put("adresse", o.adresse).put("link", o.link).put("nurSommer", o.nurSommer).put("info", o.info)
-    .put("kueche", o.kueche).put("draussen", o.draussen)
+    .put("kueche", o.kueche).put("draussen", o.draussen).put("kiez", o.kiez?.let(::kiezinfoSchreiben))
     .put("termine", JSONArray(o.termine.map { JSONArray(listOf(it.von.toString(), it.bis.toString(), it.uhrzeit, it.endeBekannt)) }))
 
 fun ortLesen(o: JSONObject) = Ort(
@@ -210,6 +210,7 @@ fun ortLesen(o: JSONObject) = Ort(
     punkt = Punkt(o.getDouble("lat"), o.getDouble("lon")), zeiten = o.text("zeiten"), adresse = o.text("adresse"),
     link = o.text("link"), nurSommer = o.optBoolean("nurSommer"), info = o.text("info"),
     kueche = o.text("kueche"), draussen = o.optBoolean("draussen"),
+    kiez = o.optJSONObject("kiez")?.let(::kiezinfoLesen),
     termine = o.getJSONArray("termine").let { t ->
         (0 until t.length()).map(t::getJSONArray).map {
             Termin(LocalDateTime.parse(it.getString(0)), LocalDateTime.parse(it.getString(1)), it.getBoolean(2), it.getBoolean(3))

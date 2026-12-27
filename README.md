@@ -23,6 +23,7 @@
 - **Heute los:** Veranstaltungen in Berlin
 - **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt nur Ideen, die gerade passen
 - **Zufallstour:** Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Spielkarte mit Infos und Empfehlung auf
+- **Kiez-Tour:** Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz
 
 ## Aufbau
 
@@ -33,7 +34,7 @@ flowchart TB
         M --> L["Rechenlogik<br/>Richtung, Öffnungszeiten, Ideen"]
         M --> O["Ortsdaten"]
         M --> V["Veranstaltungen"]
-        M --> G[("Merkliste<br/>nur lokal")]
+        M --> G[("Erkundete Orte<br/>nur lokal")]
     end
     O -->|"Bereich, grob gerundet"| P["Postpass<br/>OpenStreetMap"]
     V -->|"ohne Standort"| B["kulturdaten.berlin<br/>und berlin.de"]

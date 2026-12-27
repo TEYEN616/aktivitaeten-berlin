@@ -83,6 +83,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private val zielwahl = MutableStateFlow(Zielwahl())
     val laden = MutableStateFlow(Ladestand())
     val tour = MutableStateFlow<Tour?>(null)
+    val kiez = MutableStateFlow<Kiez?>(null)
     val detail = MutableStateFlow<Ort?>(null)
     val erlaubt = MutableStateFlow(darfOrten())
 
@@ -99,6 +100,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 eisbahnen = daten.eisbahnen()
+                kiez.value = daten.kiez()
                 bereich = daten.gespeichert()
                 veranstaltungen.gespeichert()?.let { (tag, liste) -> termineVom = tag; termine = liste }
                 gemerkt.value = merkliste.lesen()
@@ -211,6 +213,11 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         punkt()?.let { tourPlanen(alleOrte(), wahl, merker(), it, km, LocalDateTime.now()) }
     }
 
+    suspend fun kiezTourPlanen(thema: Thema?): Tour? = withContext(Dispatchers.Default) {
+        val k = kiez.value ?: return@withContext null
+        punkt()?.let { kiezTourPlanen(k, thema, merker(), it) }
+    }
+
     fun tourSetzen(t: Tour?) {
         tour.value = t
         viewModelScope.launch(schreiber) { runCatching { tourspeicher.schreiben(t) }.onFailure { Log.w("Tour", it) } }
@@ -228,7 +235,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     }
 
     suspend fun tourEmpfehlungen(t: Tour): List<String> =
-        withContext(Dispatchers.Default) { empfehlungen(t.station, alleOrte(), t, LocalDateTime.now()) }
+        withContext(Dispatchers.Default) { empfehlungen(t.station, alleOrte(), t, LocalDateTime.now(), merker()) }
 
     fun naechstesZiel() = zielwahl.update { Zielwahl(index = if (it.ort == null) it.index + 1 else 0) }
 }
@@ -245,14 +252,16 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     val ziel = if (wahl.ort != null) {
         treffer(wahl.ort)
     } else if (filter.schild == Schild.JETZT) {
-        val ideen = vorschlaege(orte, hier, jetzt).filter { it.ort != null }
+        val ideen = vorschlaege(orte, hier, jetzt, merker).filter { it.ort != null }
         ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { idee = it.idee; treffer(it.ort!!) }
     } else {
         // "Nur offene" gehört zur Karte; hier hat Offenes ohnehin Vorrang.
-        val passend = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
+        val gefiltert = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
+        // Erkundetes zuerst; bei Veranstaltungen zählt weiter der Tag.
+        val passend = if (filter.schild == Schild.HEUTE) gefiltert else gefiltert.sortedBy { rang(it, merker) }
         val moeglich = passend.asSequence().filter { it.ort.status(jetzt) != Status.ZU }.take(20).toList().ifEmpty { passend.take(20) }
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
     }
-    val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt) }.orEmpty()
+    val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null, radfelder(orte, merker, hier, jetzt), tourArten(orte, merker, hier, jetzt))
 }

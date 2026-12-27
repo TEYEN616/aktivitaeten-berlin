@@ -57,7 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.random.Random
 import kotlinx.coroutines.launch
 
-/** Zufallstour: Arten und Strecke wählen, drehen, dem Pfeil nachlaufen, an jeder Station eine Karte aufdecken. */
+/** Zufallstour oder Kiez-Tour: auswählen, drehen, dem Pfeil nachlaufen, an jeder Station eine Karte aufdecken. */
 @Composable
 fun TourSeite(modell: AppModell, a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> Unit) {
     val tour by modell.tour.collectAsStateWithLifecycle()
@@ -65,7 +65,7 @@ fun TourSeite(modell: AppModell, a: Ansicht, erlaubt: Boolean, erlauben: () -> U
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (t == null) "Zufallstour" else "Station ${t.stelle + 1} von ${t.stationen.size}",
+                if (t == null) "Tour" else "Station ${t.stelle + 1} von ${t.stationen.size}",
                 Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Knopf("Kompass", R.drawable.ic_kompass, klick = zurueck)
@@ -86,6 +86,9 @@ private val GEHEIMRAD = List(8) { Radfeld("?", Schild.HEUTE, emptyList()) }
 private fun ColumnScope.Auswahl(modell: AppModell, a: Ansicht) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     var km by rememberSaveable { mutableIntStateOf(4) }
+    var imKiez by rememberSaveable { mutableStateOf(false) }
+    var thema by rememberSaveable { mutableStateOf<Thema?>(null) }
+    val kiez by modell.kiez.collectAsStateWithLifecycle()
     var dreht by remember { mutableStateOf(false) }
     var nichts by remember { mutableStateOf(false) }
     val winkel = remember { Animatable(0f) }
@@ -97,7 +100,7 @@ private fun ColumnScope.Auswahl(modell: AppModell, a: Ansicht) {
             nichts = false
             lauf.launch {
                 val wahl = a.tourArten.filter { it in gewaehlt }.ifEmpty { a.tourArten }.toSet()
-                val neu = modell.tourPlanen(wahl, km)
+                val neu = if (imKiez) modell.kiezTourPlanen(thema) else modell.tourPlanen(wahl, km)
                 if (neu == null) {
                     nichts = true
                 } else {
@@ -110,24 +113,42 @@ private fun ColumnScope.Auswahl(modell: AppModell, a: Ansicht) {
     }
 
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Text("Worauf hast du Lust? Ohne Auswahl ist alles dabei.", Modifier.padding(top = 8.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            a.tourArten.forEach { s ->
-                Knopf(s.titel, s.bild, gewaehlt = s in gewaehlt) { if (!dreht) gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s }
-            }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Knopf("Zufallstour", gewaehlt = !imKiez) { if (!dreht) { imKiez = false; nichts = false } }
+            Knopf("Kiez-Tour", gewaehlt = imKiez) { if (!dreht) { imKiez = true; nichts = false } }
         }
-        Text("Wie weit zu Fuß?", Modifier.padding(top = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(2, 4, 6).forEach { n -> Knopf("$n km", gewaehlt = km == n) { if (!dreht) km = n } }
+        val k = kiez
+        if (imKiez && k != null) {
+            Text(k.name, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineMedium)
+            val weg = a.hier?.let(k::entfernung) ?: 0.0
+            Text(
+                if (weg > 1500) "${entfernungText(weg)} von dir. Fahr am besten erst hin." else "Geschichten aus dem Kiez, 1 bis 3 km.",
+                Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.titleLarge,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf(null) + Thema.entries).forEach { x -> Knopf(x?.titel ?: "Alles", gewaehlt = thema == x) { if (!dreht) thema = x } }
+            }
+        } else {
+            Text("Worauf hast du Lust? Ohne Auswahl ist alles dabei.", Modifier.padding(top = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                a.tourArten.forEach { s ->
+                    Knopf(s.titel, s.bild, gewaehlt = s in gewaehlt) { if (!dreht) gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s }
+                }
+            }
+            Text("Wie weit zu Fuß?", Modifier.padding(top = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(2, 4, 6).forEach { n -> Knopf("$n km", gewaehlt = km == n) { if (!dreht) km = n } }
+            }
         }
         Rad(GEHEIMRAD, winkel, dreht, drehen, Modifier.fillMaxWidth().height(290.dp).padding(top = 12.dp), geheim = true)
     }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             when {
+                nichts && imKiez -> "Die Kiez-Tour lässt sich gerade nicht laden."
                 nichts -> "Dafür finde ich gerade keine 3 Stationen. Nimm mehr Arten oder eine andere Strecke."
                 dreht -> "Mal sehen …"
-                else -> "3 geheime Stationen. Du siehst nur Pfeil und Entfernung."
+                else -> "${if (imKiez) minOf(KIEZ_STATIONEN, kiez?.stationen(thema)?.size ?: 0) else STATIONEN} geheime Stationen. Du siehst nur Pfeil und Entfernung."
             },
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -162,7 +183,7 @@ private fun ColumnScope.Unterwegs(modell: AppModell, t: Tour, hier: Punkt) {
     ) {
         // Für ungenaues GPS und große Parks. Weit weg würde der Knopf nur das Geheimnis verraten.
         if (weg < 300 + (standort?.accuracy ?: 0f)) Knopf("Ich bin da", gewaehlt = null, voll = true, klick = modell::aufdecken)
-        if (!t.neuGedreht) Knopf("Neu drehen", R.drawable.ic_rad) { keinAnderes = !modell.neuDrehen() }
+        if (!t.neuGedreht && !t.imKiez) Knopf("Neu drehen", R.drawable.ic_rad) { keinAnderes = !modell.neuDrehen() }
         Knopf("Beenden") { beenden = true }
     }
     if (beenden) AlertDialog(
@@ -177,7 +198,9 @@ private fun ColumnScope.Unterwegs(modell: AppModell, t: Tour, hier: Punkt) {
 @Composable
 private fun ColumnScope.Aufgedeckt(modell: AppModell, a: Ansicht, t: Tour) {
     // Dreht sich einmal pro Station um, nicht bei jeder Rückkehr auf die Seite.
-    var gezeigt by rememberSaveable(t.stelle) { mutableStateOf(false) }
+    // Orte des Gedenkens erscheinen ruhig, ohne Drehung und Vibration.
+    val ruhig = t.station.kiez?.ruhig == true
+    var gezeigt by rememberSaveable(t.stelle) { mutableStateOf(ruhig) }
     val drehung = remember(t.stelle) { Animatable(if (gezeigt) 0f else 180f) }
     val fuehlen = LocalHapticFeedback.current
     LaunchedEffect(t.stelle) {
@@ -192,10 +215,10 @@ private fun ColumnScope.Aufgedeckt(modell: AppModell, a: Ansicht, t: Tour) {
         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
             .graphicsLayer { rotationY = drehung.value; cameraDistance = 14 * density },
     ) {
-        if (drehung.value > 90f) Rueckseite() else Spielkarte(modell, a, t, tipps)
+        if (drehung.value > 90f) Rueckseite() else if (t.imKiez) Kiezkarte(modell, a, t, tipps) else Spielkarte(modell, a, t, tipps)
     }
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-        Knopf(if (t.letzte) "Geschafft, Tour beenden" else "Weiter zu Station ${t.stelle + 2}", gewaehlt = null, voll = true, klick = modell::tourWeiter)
+        Knopf(if (t.letzte) (if (ruhig) "Tour beenden" else "Geschafft, Tour beenden") else "Weiter zu Station ${t.stelle + 2}", gewaehlt = null, voll = true, klick = modell::tourWeiter)
     }
 }
 
@@ -204,6 +227,40 @@ private val KARTE = RoundedCornerShape(20.dp)
 @Composable
 private fun Rueckseite() = Box(Modifier.fillMaxSize().clip(KARTE).background(Color(Schild.HEUTE.farbe)), contentAlignment = Alignment.Center) {
     Icon(painterResource(R.drawable.ic_kompass), null, Modifier.size(120.dp), tint = Color(Schild.HEUTE.schrift))
+}
+
+/** Station einer Kiez-Tour. Beim Gedenken nur Text auf dem Hintergrund der Seite. */
+@Composable
+private fun Kiezkarte(modell: AppModell, a: Ansicht, t: Tour, tipps: List<String>) {
+    val o = t.station
+    val k = o.kiez ?: return
+    val farbe = if (k.ruhig) LocalContentColor.current else Color(Schild.KULTUR.farbe)
+    val papier = if (k.ruhig) LocalSchildfarbe.current else Color(Schild.KULTUR.schrift)
+    CompositionLocalProvider(LocalContentColor provides farbe, LocalSchildfarbe provides papier) {
+        Column(
+            Modifier.fillMaxSize().clip(KARTE).background(papier).verticalScroll(rememberScrollState()).padding(if (k.ruhig) 0.dp else 18.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (!k.ruhig) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text(o.art, style = MaterialTheme.typography.titleLarge)
+                    Text("${t.stelle + 1} / ${t.stationen.size}", style = MaterialTheme.typography.titleLarge)
+                }
+                Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)).background(farbe), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_kultur), null, Modifier.size(64.dp), tint = papier)
+                }
+            }
+            Text(o.name, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineLarge)
+            o.adresse?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
+            if (o.id in a.gemerkt) Text("Erkundet und empfohlen")
+            o.info?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge) }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), 1.5.dp, farbe)
+            Text(if (k.ruhig) "Vor Ort" else "Tipp", style = MaterialTheme.typography.titleLarge)
+            tipps.forEach { Text(it) }
+            Quellen(k.quellen)
+            Row(Modifier.padding(top = 6.dp)) { Knopf("Details") { modell.detail.value = o } }
+        }
+    }
 }
 
 @Composable
@@ -231,7 +288,7 @@ private fun Spielkarte(modell: AppModell, a: Ansicht, t: Tour, tipps: List<Strin
             o.kueche?.let { Text("Küche: $it") }
             if (o.draussen) Text("Plätze draußen")
             o.adresse?.let { Text(it) }
-            if (o.id in a.gemerkt) Text("Steht auf deiner Merkliste")
+            if (o.id in a.gemerkt) Text("Erkundet und empfohlen")
             o.info?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis) }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), 1.5.dp, farbe)
             Text("Empfehlung", style = MaterialTheme.typography.titleLarge)

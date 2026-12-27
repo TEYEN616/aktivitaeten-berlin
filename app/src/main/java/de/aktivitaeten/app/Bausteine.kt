@@ -175,7 +175,7 @@ fun SchildLeiste(a: Ansicht, waehlen: (Schild) -> Unit, modifier: Modifier = Mod
 @Composable
 fun Punktfarbe(k: Kategorie) = Box(Modifier.size(14.dp).background(Color(k.schild.farbe), CircleShape))
 
-fun statusText(o: Ort, jetzt: LocalDateTime) = if (o.termine.isNotEmpty()) terminText(o, jetzt) else when (o.status(jetzt)) {
+fun statusText(o: Ort, jetzt: LocalDateTime) = if (o.kiez != null) "ohne Öffnungszeiten" else if (o.termine.isNotEmpty()) terminText(o, jetzt) else when (o.status(jetzt)) {
     Status.OFFEN -> "jetzt geöffnet"
     Status.ZU -> "geschlossen"
     Status.UNBEKANNT -> "Zeiten unbekannt"
@@ -189,7 +189,7 @@ fun statusFarbe(o: Ort, jetzt: LocalDateTime): Color = when (o.status(jetzt)) {
 }
 
 @Composable
-fun OrtZeile(t: Treffer, jetzt: LocalDateTime, klick: () -> Unit) {
+fun OrtZeile(t: Treffer, jetzt: LocalDateTime, erkundet: Boolean, klick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = klick).heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -199,7 +199,8 @@ fun OrtZeile(t: Treffer, jetzt: LocalDateTime, klick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(t.ort.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "${t.ort.kategorie.titel}, ${statusText(t.ort, jetzt)}",
+                // Bei "Erkundeter Ort" steht es schon in der Art.
+                t.ort.art + (if (erkundet && t.ort.art != Kategorie.ANDERES.titel) ", erkundet" else "") + ", " + statusText(t.ort, jetzt),
                 style = MaterialTheme.typography.bodyMedium, color = statusFarbe(t.ort, jetzt),
             )
         }
@@ -260,12 +261,13 @@ fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, merken: (Ort) -> Unit, zumKom
                 Punktfarbe(ort.kategorie)
                 Spacer(Modifier.width(8.dp))
                 val weg = a.hier?.let { ", ${entfernungText(entfernung(it, ort.punkt))} Luftlinie" }.orEmpty()
-                Text(ort.kategorie.titel + weg, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(ort.art + weg, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(ort.name, style = MaterialTheme.typography.headlineLarge)
             Text(statusText(ort, a.jetzt), color = statusFarbe(ort, a.jetzt), fontWeight = FontWeight.SemiBold)
+            if (ort.id in a.gemerkt) Text("Erkundet und empfohlen", fontWeight = FontWeight.SemiBold)
             val tag = a.jetzt.toLocalDate()
-            if (ort.termine.isEmpty()) {
+            if (ort.termine.isEmpty() && ort.kiez == null) {
                 Text("Heute: " + ort.heuteText(tag))
                 Text("Morgen: " + ort.heuteText(tag.plusDays(1)))
             }
@@ -274,6 +276,7 @@ fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, merken: (Ort) -> Unit, zumKom
             }
             ort.adresse?.let { Text(it) }
             ort.info?.let { Text(it, Modifier.padding(top = 6.dp), maxLines = 12, overflow = TextOverflow.Ellipsis) }
+            ort.kiez?.let { Text(it.tipp); Quellen(it.quellen) }
             ort.saison?.let { s ->
                 Text(s.info)
                 val bis = s.bis?.let { "bis ${datum(it)}" } ?: "Ende nicht bekannt"
@@ -286,11 +289,21 @@ fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, merken: (Ort) -> Unit, zumKom
             }
             Button({ zumKompass(ort) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Kompass dorthin") }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Knopf("Gemerkt".takeIf { ort.id in a.gemerkt } ?: "Merken", R.drawable.ic_gemerkt, gewaehlt = ort.id in a.gemerkt) { merken(ort) }
+                Knopf("Erkundet".takeIf { ort.id in a.gemerkt } ?: "Speichern", R.drawable.ic_gemerkt, gewaehlt = ort.id in a.gemerkt) { merken(ort) }
                 Knopf("Google Maps") { oeffnen(context, googleMaps(ort)) }
                 ort.link?.let { Knopf("Webseite") { oeffnen(context, it) } }
             }
         }
+        }
+    }
+}
+
+@Composable
+fun Quellen(quellen: List<Quelle>) {
+    val context = LocalContext.current
+    quellen.forEach { q ->
+        Box(Modifier.clickable { oeffnen(context, q.url) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+            Text("Quelle: ${q.name}", style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.Underline)
         }
     }
 }

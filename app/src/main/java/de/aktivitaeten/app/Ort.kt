@@ -9,8 +9,8 @@ enum class Kategorie(val titel: String) {
     SPAETI("Späti"), BAR("Bar"), RESTAURANT("Restaurant"), IMBISS("Imbiss"), CAFE("Café"), EIS("Eislaufen"),
     KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel & Sauna"), BADEN("Baden"), TERMIN("Veranstaltung"),
 
-    /** Nur aus der Merkliste: Adressen, Graffitis, Läden und Ähnliches. */
-    ANDERES("Gemerkter Ort"),
+    /** Nur aus den erkundeten Orten: Adressen, Läden und Ähnliches. */
+    ANDERES("Erkundeter Ort"),
 
     /** Platten im Freien, nur für die Zufallstour. */
     TISCHTENNIS("Tischtennis");
@@ -26,7 +26,8 @@ enum class Schild(val titel: String, val farbe: Long, val schrift: Long, vararg 
     BAR("Bar", 0xFF5B1A4E, 0xFFFFD9F3, Kategorie.BAR),
     ESSEN("Essen", 0xFFD0301A, 0xFFFFFFFF, Kategorie.RESTAURANT, Kategorie.IMBISS),
     CAFE("Café", 0xFF7A3E1D, 0xFFFFE9D6, Kategorie.CAFE),
-    GEMERKT("Gemerkt", 0xFF0A6B49, 0xFFE2FFF2, Kategorie.ANDERES),
+    /** Gespeicherte Orte. Der Name GEMERKT bleibt, weil er in gespeicherten Touren steht. */
+    GEMERKT("Erkundet", 0xFF0A6B49, 0xFFE2FFF2, Kategorie.ANDERES),
     EIS("Eislaufen", 0xFF5CC8F5, 0xFF00263A, Kategorie.EIS),
     BADEN("Baden", 0xFF00707F, 0xFFFFFFFF, Kategorie.BADEN),
     KULTUR("Kultur", 0xFF4A2A9C, 0xFFEFE7FF, Kategorie.KULTUR),
@@ -69,7 +70,11 @@ data class Ort(
     val info: String? = null,
     val kueche: String? = null,
     val draussen: Boolean = false,
+    /** Nur bei den Stationen einer Kiez-Tour gesetzt. */
+    val kiez: Kiezinfo? = null,
 ) {
+    val art get() = if (kiez != null) "Kiez-Tour" else kategorie.titel
+
     private val oeffnung by lazy { Oeffnungszeiten.lesen(zeiten) }
 
     /** Zeiten, die an diesem Tag gelten; null = Saison dafür nicht bekannt. */

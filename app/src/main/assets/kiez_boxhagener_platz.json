@@ -1,0 +1,245 @@
+{
+  "hinweis": "Eigene Texte nach den genannten Quellen. ruhig = Ort des Gedenkens, ohne Spielkarte. Lage der Gedenktafeln aus OpenStreetMap.",
+  "geprueft": "2026-12-27",
+  "name": "Boxhagener Platz",
+  "stationen": [
+    {
+      "id": "boxhagener-platz",
+      "name": "Boxhagener Platz",
+      "lat": 52.5108,
+      "lon": 13.4597,
+      "themen": [
+        "GESCHICHTE",
+        "KULTUR"
+      ],
+      "ruhig": false,
+      "text": "Seinen Namen hat der Platz seit 1900 vom Vorwerk Boxhagen. Seit 1905 ist hier Markt. Torsten Schulz hat dem Platz 2004 einen Roman gewidmet. Die Verfilmung spielt 1968, gedreht wurde sie aber unter anderem in Babelsberg, weil sich der Platz zu stark verändert hatte.",
+      "tipp": "Such das grüne, achteckige Toilettenhäuschen aus Gusseisen. In Berlin heißt so eines „Café Achteck“.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Boxhagener Platz",
+          "url": "https://de.wikipedia.org/wiki/Boxhagener_Platz"
+        },
+        {
+          "name": "Bezirksamt, 120 Jahre Markt",
+          "url": "https://www.berlin.de/ba-friedrichshain-kreuzberg/aktuelles/bezirksticker/2025/120-jahre-markt-am-boxhagener-platz-ein-ort-im-wandel-der-zeit-1596803.php"
+        }
+      ]
+    },
+    {
+      "id": "simon-dach-strasse",
+      "name": "Simon-Dach-Straße",
+      "lat": 52.51167,
+      "lon": 13.45694,
+      "themen": [
+        "PERSOENLICHKEITEN",
+        "GESCHICHTE"
+      ],
+      "ruhig": false,
+      "text": "Heute reiht sich hier Kneipe an Kneipe. Benannt ist die Straße seit 1903 nach Simon Dach, einem Dichter der Barockzeit aus Memel. Bis in die 1990er war sie eine ruhige Wohnstraße.",
+      "tipp": "Schau über die Lokale nach oben. Die Gründerzeithäuser haben den Krieg größtenteils überstanden.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Simon-Dach-Straße",
+          "url": "https://de.wikipedia.org/wiki/Simon-Dach-Stra%C3%9Fe"
+        },
+        {
+          "name": "Wikipedia, Simon Dach",
+          "url": "https://de.wikipedia.org/wiki/Simon_Dach"
+        }
+      ]
+    },
+    {
+      "id": "knorrpromenade",
+      "name": "Knorrpromenade",
+      "lat": 52.5091,
+      "lon": 13.4628,
+      "themen": [
+        "GESCHICHTE",
+        "PERSOENLICHKEITEN"
+      ],
+      "ruhig": false,
+      "text": "Mitten im Arbeiterviertel entstand hier 1911 bis 1913 eine kleine Allee für wohlhabende Bürger. Der Name erinnert an Georg Knorr, den Gründer der Knorr-Bremse. Im Bezirk ungewöhnlich sind die Vorgärten.",
+      "tipp": "Geh zu den Schmucktoren aus Sandstein an der Wühlischstraße. Anwohner haben ihre Sanierung angestoßen, seit 2013 sind sie wieder hergerichtet.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Knorrpromenade",
+          "url": "https://de.wikipedia.org/wiki/Knorrpromenade"
+        },
+        {
+          "name": "Wikipedia, Georg Knorr",
+          "url": "https://de.wikipedia.org/wiki/Georg_Knorr"
+        }
+      ]
+    },
+    {
+      "id": "helenenhof",
+      "name": "Helenenhof",
+      "lat": 52.50722,
+      "lon": 13.46361,
+      "themen": [
+        "GESCHICHTE"
+      ],
+      "ruhig": false,
+      "text": "Wohnen mit Licht und Grün statt enger Hinterhöfe: Ein Wohnungsverein für Beamte ließ die Anlage zwischen 1904 und 1906 bauen. Benannt ist sie nach Helene von Budde, der Frau des damaligen Ministers für öffentliche Arbeiten.",
+      "tipp": "Achte auf Erker, Loggien und die großen Innenhöfe. Hier wohnen Leute, also bitte leise.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Helenenhof",
+          "url": "https://de.wikipedia.org/wiki/Helenenhof_(Berlin)"
+        }
+      ]
+    },
+    {
+      "id": "mainzer-strasse",
+      "name": "Mainzer Straße",
+      "lat": 52.51278,
+      "lon": 13.46222,
+      "themen": [
+        "GESCHICHTE"
+      ],
+      "ruhig": false,
+      "text": "1990 waren hier 13 der 28 Häuser besetzt. Am 14. November räumten mehr als 3.000 Polizisten die Straße, es kam zu einer Straßenschlacht. Daran zerbrach die rot-grüne Koalition im Senat.",
+      "tipp": "Geh die Straße einmal ganz ab. Fast jedes zweite Haus war damals besetzt.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Räumung der Mainzer Straße",
+          "url": "https://de.wikipedia.org/wiki/R%C3%A4umung_der_Mainzer_Stra%C3%9Fe"
+        },
+        {
+          "name": "Wikipedia (englisch)",
+          "url": "https://en.wikipedia.org/wiki/Battle_of_Mainzer_Stra%C3%9Fe"
+        },
+        {
+          "name": "Tagesspiegel",
+          "url": "https://www.tagesspiegel.de/berlin/vor-30-jahren-wurden-die-besetzten-hauser-der-mainzer-strasse-geraumt-6862219.html"
+        }
+      ]
+    },
+    {
+      "id": "verheissungskirche",
+      "name": "Verheißungskirche",
+      "lat": 52.51238,
+      "lon": 13.46096,
+      "themen": [
+        "GESCHICHTE",
+        "KULTUR"
+      ],
+      "ruhig": false,
+      "text": "Die kleine Kirche von 1879 war zuerst nur die Kapelle des Friedhofs dahinter. Ab 1949 hatte sie eine eigene Gemeinde. Später wurde hier Theater gespielt.",
+      "tipp": "Wirf einen Blick auf den Friedhof von 1867. Er liegt mitten zwischen den Wohnhäusern.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Verheißungskirche",
+          "url": "https://de.wikipedia.org/wiki/Verhei%C3%9Fungskirche_(Berlin)"
+        },
+        {
+          "name": "Wikipedia, Georgen-Parochial-Friedhof IV",
+          "url": "https://de.wikipedia.org/wiki/Georgen-Parochial-Friedhof_IV"
+        }
+      ]
+    },
+    {
+      "id": "offenbarungskirche",
+      "name": "Offenbarungskirche",
+      "lat": 52.5073,
+      "lon": 13.4614,
+      "themen": [
+        "GESCHICHTE",
+        "KULTUR"
+      ],
+      "ruhig": false,
+      "text": "Der erste Kirchenneubau in Berlin nach dem Krieg, eingeweiht 1949. Der Architekt Otto Bartning entwarf 43 solcher „Notkirchen“ aus vorgefertigten Holzbindern. Diese hier hat ein Schweizer Hilfswerk gestiftet.",
+      "tipp": "Achte darauf, wie niedrig sie zwischen den hohen Mietshäusern steht.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Offenbarungskirche",
+          "url": "https://de.wikipedia.org/wiki/Offenbarungskirche_(Berlin)"
+        }
+      ]
+    },
+    {
+      "id": "modersohnbruecke",
+      "name": "Modersohnbrücke",
+      "lat": 52.505008,
+      "lon": 13.45806,
+      "themen": [
+        "PERSOENLICHKEITEN",
+        "GESCHICHTE"
+      ],
+      "ruhig": false,
+      "text": "Benannt nach dem Maler Otto Modersohn. Die alte Brücke von 1914 war so verschlissen, dass sie 1999 abgerissen wurde. Die heutige mit den Stahlbögen entstand 2000 bis 2002.",
+      "tipp": "Bleib kurz stehen und schau über die Gleise.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Modersohnstraße",
+          "url": "https://de.wikipedia.org/wiki/Modersohnstra%C3%9Fe"
+        }
+      ]
+    },
+    {
+      "id": "werner-seelenbinder",
+      "name": "Wohnhaus von Werner Seelenbinder",
+      "lat": 52.50974,
+      "lon": 13.46582,
+      "themen": [
+        "PERSOENLICHKEITEN",
+        "GESCHICHTE"
+      ],
+      "ruhig": true,
+      "text": "Der Ringer Werner Seelenbinder wurde sechsmal Deutscher Meister. 1933 verweigerte er bei der Siegerehrung den Hitlergruß. Er arbeitete im Widerstand gegen die Nationalsozialisten und wurde 1944 hingerichtet.",
+      "tipp": "Am Haus erinnert eine Gedenktafel an ihn.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Werner Seelenbinder",
+          "url": "https://de.wikipedia.org/wiki/Werner_Seelenbinder"
+        }
+      ],
+      "adresse": "Glatzer Straße 6"
+    },
+    {
+      "id": "karl-kunger",
+      "name": "Wohnhaus von Karl Kunger",
+      "lat": 52.50998,
+      "lon": 13.46143,
+      "themen": [
+        "PERSOENLICHKEITEN",
+        "GESCHICHTE"
+      ],
+      "ruhig": true,
+      "text": "Karl Kunger brachte von 1935 bis 1938 gefährdete Menschen über die Grenze in die Tschechoslowakei. Später sammelte seine Gruppe im Betrieb Lebensmittel und Kleidung für Zwangsarbeiter. 1943 wurde er in Plötzensee hingerichtet.",
+      "tipp": "Am Haus erinnert eine Gedenktafel an ihn.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Karl Kunger",
+          "url": "https://de.wikipedia.org/wiki/Karl_Kunger"
+        }
+      ],
+      "adresse": "Krossener Straße 27"
+    },
+    {
+      "id": "silvio-meier",
+      "name": "Gedenken an Silvio Meier",
+      "lat": 52.51487,
+      "lon": 13.46331,
+      "themen": [
+        "PERSOENLICHKEITEN",
+        "GESCHICHTE"
+      ],
+      "ruhig": true,
+      "text": "Silvio Meier war in der Friedensbewegung der DDR aktiv und später Hausbesetzer. Am 21. November 1992 wurde er hier von Neonazis erstochen. Seit 2013 trägt eine Straße in der Nähe seinen Namen.",
+      "tipp": "Im U-Bahnhof erinnert eine Gedenktafel an ihn.",
+      "quellen": [
+        {
+          "name": "Wikipedia, Silvio Meier",
+          "url": "https://de.wikipedia.org/wiki/Silvio_Meier"
+        },
+        {
+          "name": "taz, Gedenken an Silvio Meier",
+          "url": "https://taz.de/Ortstermin-Gedenken-an-Silvio-Meier/!5462317/"
+        }
+      ],
+      "adresse": "U-Bahnhof Samariterstraße"
+    }
+  ]
+}
