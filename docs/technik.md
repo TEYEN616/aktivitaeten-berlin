@@ -14,7 +14,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | Dienst | Wofür | Regeln |
 |---|---|---|
 | [OpenFreeMap](https://openfreemap.org/tos/) | Kartenbild | gratis, ohne Schlüssel und Anfragelimit, Quellenangabe Pflicht, kein automatisches Absaugen |
-| [Postpass](https://postpass.geofabrik.de/) (Geofabrik) | Orte aus OpenStreetMap | gratis, Apps erlaubt mit eigenem User-Agent, wenig Anfragen und Zwischenspeichern; nicht für den Massenmarkt, keine Garantie |
+| [Postpass](https://postpass.geofabrik.de/) (Geofabrik) | Orte und Fußwege aus OpenStreetMap | gratis, Apps erlaubt mit eigenem User-Agent, wenig Anfragen und Zwischenspeichern; nicht für den Massenmarkt, keine Garantie |
 | [kulturdaten.berlin](https://kulturdaten.readme.io/) | Veranstaltungen | gratis, ohne Schlüssel, CC BY |
 | berlin.de, Märkte und Feste | Straßenfeste, Weihnachtsmärkte | offene JSON-Listen, Lizenz nicht geprüft |
 | Android-Geocoder (Google) | Veranstaltungsadressen in Punkte umwandeln | jede Adresse nur einmal |
@@ -30,6 +30,20 @@ mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nut
 
 Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die erkundeten Orte liegen nur
 auf dem Handy und gehen beim Deinstallieren verloren.
+
+## Wegführung
+
+Die Route rechnet das Handy selbst. Dafür lädt es einmal alle Fußwege rund 4 km um den gerundeten Standort (gut 1 MB) und
+behält sie 30 Tage in `wege.txt`, danach geht es auch offline. Kein Dienst erfährt den genauen Standort oder das Ziel. Neu geladen wird,
+wenn man sich mehr als 2 km von der Mitte entfernt und eine Führung offen ist.
+
+- Angezeigt wird nur der nächste Schritt. Der Schaft des Pfeils zeigt, wo es jetzt langgeht, die Spitze knickt in die Abbiegerichtung.
+- Unter 35° ist es eine Kurve und kein Abbiegen. Knicke im Abstand unter 25 m zählen als einer, die Straßenseite zu wechseln also nicht.
+- Gehwege ohne Namen bekommen den Namen der Straße, neben der sie laufen.
+- Wer mehr als 30 bis 60 m vom Weg abkommt, je nach Genauigkeit des Standorts, bekommt eine neue Route.
+- Solange die App offen ist, nutzt sie den genauen Standort (GPS). Das kostet mehr Akku als vorher.
+- Ohne Wegenetz oder bei Zielen außerhalb zeigt der Pfeil die Luftlinie, und der Text sagt es dazu.
+- Nicht bekannt sind Baustellen, Ampeln und gesperrte Wege, die in OpenStreetMap fehlen.
 
 ## Erkundete Orte
 

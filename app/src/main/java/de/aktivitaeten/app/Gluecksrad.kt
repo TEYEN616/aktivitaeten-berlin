@@ -160,7 +160,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
             }
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fund != null) Knopf("Pfeil dorthin", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
+            if (fund != null) Knopf("Weg dorthin", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
             if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
         }
     }

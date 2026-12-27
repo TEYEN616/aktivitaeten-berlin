@@ -3,6 +3,8 @@ package de.aktivitaeten.app
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -204,6 +206,85 @@ class LogikTest {
         val n = weiter(t, listOf(bar), emptySet(), t.station.punkt, zeit("2027-01-13T03:00"))
         assertEquals(t.stationen, n.stationen)
         assertEquals(1, n.stelle)
+    }
+
+    /** Gegenstück zum Lesen, wie es der Dienst liefert. */
+    private fun linie(vararg p: Punkt): String {
+        var lat = 0
+        var lon = 0
+        fun zahl(n: Int): String {
+            var v = if (n < 0) (n shl 1).inv() else n shl 1
+            return buildString { while (v >= 32) { append(((v and 31 or 32) + 63).toChar()); v = v shr 5 }; append((v + 63).toChar()) }
+        }
+        return p.joinToString("") { q ->
+            val a = Math.round(q.lat * 1e6).toInt()
+            val b = Math.round(q.lon * 1e6).toInt()
+            (zahl(a - lat) + zahl(b - lon)).also { lat = a; lon = b }
+        }
+    }
+
+    private fun netz(vararg wege: Triple<String, String?, List<Punkt>>) = netzLesen(
+        JSONObject().put("result", JSONArray(wege.map { (h, n, p) ->
+            JSONObject().put("h", h).put("n", n ?: JSONObject.NULL).put("f", JSONObject.NULL).put("a", JSONObject.NULL).put("g", linie(*p.toTypedArray()))
+        })).toString(), M, 0,
+    )
+
+    private val M = Punkt(52.51, 13.455)
+    /** Meter nach Norden und Osten von der Mitte. */
+    private fun m(nord: Int, ost: Int) = Punkt(M.lat + nord / 111_195.0, M.lon + ost / (111_195.0 * Math.cos(Math.toRadians(M.lat))))
+
+    @Test fun fuehrungZeigtNurDenNaechstenSchritt() {
+        // 300 m nach Norden, links in die Querstraße, nach 200 m rechts in einen Weg ohne Namen.
+        val n = netz(
+            Triple("residential", "Lange Straße", listOf(m(0, 0), m(300, 0), m(600, 0))),
+            Triple("residential", "Querstraße", listOf(m(300, 0), m(300, -200), m(300, -500))),
+            Triple("footway", null, listOf(m(300, -200), m(400, -200))),
+            // Nicht verbunden: Darüber darf nie ein Weg führen, auch wenn er näher am Ziel liegt.
+            Triple("footway", "Hinterhof", listOf(m(405, -205), m(405, -190))),
+        )
+        val r = n.route(m(0, 3), m(402, -200))!!
+        assertEquals(600.0, r.laenge, 3.0)
+        val s = r.schritt(m(0, 3), 0.0)
+        assertEquals("300 m Links abbiegen Querstraße", "${s.meterText()} ${s.titel()} ${s.strasse}")
+        assertEquals(0.0, drehung(0.0, s.blick), 10.0)
+        assertEquals("Jetzt", r.schritt(m(290, 0), 280.0).meterText())
+        val zwei = r.schritt(m(300, -10), 300.0)
+        assertEquals("190 m Rechts abbiegen null", "${zwei.meterText()} ${zwei.titel()} ${zwei.strasse}")
+        assertEquals(270.0, zwei.blick, 5.0)
+        val drei = r.schritt(m(310, -200), 505.0)
+        assertEquals("90 m Zum Ziel", "${drei.meterText()} ${drei.titel()}")
+        assertNull(drei.winkel)
+        // Falsch weitergelaufen: Der Abstand löst eine neue Route aus, von dort geht es zurück.
+        assertTrue(r.schritt(m(400, 0), 300.0).abstand > 90)
+        assertEquals("100 m Rechts abbiegen", n.route(m(400, 0), m(402, -200))!!.schritt(m(400, 0), 0.0).let { "${it.meterText()} ${it.titel()}" })
+        // Außerhalb des geladenen Bereichs gibt es nur die Luftlinie.
+        assertNull(n.route(m(0, 0), Punkt(52.56, 13.455)))
+    }
+
+    @Test fun strassenseiteWechselnIstKeinAbbiegen() {
+        // Der Gehweg wechselt nach 100 m die Straßenseite, erst nach 250 m geht es rechts ab.
+        val n = netz(
+            Triple("footway", null, listOf(m(0, 8), m(100, 8), m(100, -8), m(250, -8), m(250, 200))),
+            Triple("secondary", "Hauptstraße", listOf(m(-50, 0), m(0, 0), m(255, 0), m(400, 0))),
+            Triple("footway", null, listOf(m(0, 0), m(0, 8))),
+            Triple("residential", "Nebenstraße", listOf(m(255, 0), m(255, 300))),
+        )
+        val s = n.route(m(0, 8), m(250, 200))!!.schritt(m(0, 8), 0.0)
+        assertEquals("270 m Rechts abbiegen Nebenstraße", "${s.meterText()} ${s.titel()} ${s.strasse}")
+    }
+
+    @Test fun abbiegenInWorten() {
+        fun t(w: Double?) = Schritt(80.0, w, null, 0.0, 80.0, 0.0, 0.0).titel()
+        assertEquals(
+            listOf("Links abbiegen", "Halb rechts abbiegen", "Scharf links abbiegen", "Umkehren", "Zum Ziel"),
+            listOf(-90.0, 45.0, -140.0, 175.0, null).map(::t),
+        )
+    }
+
+    @Test fun wegeabfrageVerraetNurDenGerundetenPunkt() {
+        val a = Ortsdaten.wegeabfrage(gerundet(Punkt(52.5108, 13.4597)))
+        assertEquals(a, Ortsdaten.wegeabfrage(gerundet(Punkt(52.5191, 13.4551))))
+        assertFalse(a.contains("52.5108") || a.contains("13.4597"))
     }
 
     @Test fun gedenkenOhneKneipentipps() {

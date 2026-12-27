@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,8 +20,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -59,6 +62,9 @@ data class Ladestand(val laedt: Boolean = false, val stand: Long? = null, val fe
 
 private const val WOCHE = 7 * 24 * 60 * 60 * 1000L
 
+/** Wege ändern sich seltener als Orte. */
+private const val NETZ_ALTER = 30 * 24 * 60 * 60 * 1000L
+
 class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private val daten = Ortsdaten(app)
     private val veranstaltungen = Veranstaltungen(app)
@@ -68,6 +74,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private var eisbahnen = emptyList<Ort>()
     private var bereich: Bereich? = null
     private var letzterVersuch = 0L
+    private val netz = MutableStateFlow<Netz?>(null)
+    private val netzLaedt = MutableStateFlow(false)
+    private var netzVersuch = 0L
     private var termine = emptyList<Ort>()
     private var termineVom: LocalDate? = null
     private var termineVersuch = 0L
@@ -132,7 +141,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         val quelle = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .firstOrNull { it in quellen } ?: return
         if (hier.value == null) ortung.getLastKnownLocation(quelle)?.let(::onLocationChanged)
-        ortung.requestLocationUpdates(quelle, 3000L, 4f, this)
+        // Ohne diese Angabe spart das Handy am GPS, dann ist der Standort zum Abbiegen zu ungenau.
+        val genau = LocationRequest.Builder(2000L).setMinUpdateDistanceMeters(3f).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+        ortung.requestLocationUpdates(quelle, genau, getApplication<Application>().mainExecutor, this)
     }
 
     fun ortungStoppen() = ortung.removeUpdates(this)
@@ -188,6 +199,50 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
             val neu = runCatching { daten.laden(p) }.getOrNull()
             if (neu != null) { bereich = neu; zusammenstellen() }
             laden.update { it.copy(laedt = false, stand = bereich?.stand, fehler = neu == null) }
+        }
+    }
+
+    /** Der jeweils nächste Schritt zu Fuß bis [ziel]. Rechnet nur, solange die Anzeige offen ist. */
+    fun fuehrung(ziel: Punkt): Flow<Fuehrung> = flow {
+        var route: Route? = null
+        var aus: Netz? = null
+        var gelaufen = 0.0
+        combine(hier.filterNotNull(), netz, netzLaedt) { ort, n, _ -> Pair(ort, n) }.conflate().collect { (ort, n) ->
+            val p = Punkt(ort.latitude, ort.longitude)
+            netzSichern(p)
+            if (n == null || !n.enthaelt(p) || !n.enthaelt(ziel)) {
+                emit(Fuehrung(if (netzLaedt.value) Wegstand.LAEDT else if (n?.enthaelt(p) == true) Wegstand.WEIT else Wegstand.OHNE_NETZ))
+                return@collect
+            }
+            var s = route?.takeIf { aus === n }?.schritt(p, gelaufen)
+            // Verlaufen oder anders gegangen: Von hier aus neu rechnen.
+            if (s == null || s.abstand > 30 + (ort.accuracy / 2).coerceAtMost(30f)) {
+                route = n.route(p, ziel)
+                aus = n
+                s = route?.schritt(p, 0.0)
+            }
+            gelaufen = s?.gelaufen ?: 0.0
+            emit(Fuehrung(if (s == null) Wegstand.OHNE_NETZ else Wegstand.DA, s))
+        }
+    }.flowOn(Dispatchers.Default)
+
+    /** Lädt das Wegenetz erst, wenn eine Führung es braucht. Ein altes Netz ist besser als keins. */
+    private fun netzSichern(p: Punkt) {
+        fun gut(n: Netz?) = n != null && System.currentTimeMillis() - n.stand < NETZ_ALTER && entfernung(n.mitte, p) < 2200
+        if (gut(netz.value) || netzVersuch != 0L && SystemClock.elapsedRealtime() - netzVersuch < 60_000) return
+        if (!netzLaedt.compareAndSet(expect = false, update = true)) return
+        netzVersuch = SystemClock.elapsedRealtime()
+        viewModelScope.launch {
+            try {
+                if (netz.value == null) netz.value = withContext(Dispatchers.IO) { daten.netzGespeichert() }
+                if (!gut(netz.value)) netz.value = daten.netzLaden(p)
+            } catch (e: IOException) {
+                Log.w("Wege", e)
+            } catch (e: JSONException) {
+                Log.w("Wege", e)
+            } finally {
+                netzLaedt.value = false
+            }
         }
     }
 

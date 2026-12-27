@@ -4,7 +4,7 @@
 
 # Aktivitäten
 
-**Ein Pfeil zeigt dir den Weg zum nächsten Späti, zur nächsten Bar oder zum nächsten Essen.**
+**Ein Pfeil führt dich zu Fuß zum nächsten Späti, zur nächsten Bar oder zum nächsten Essen.**
 
 <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-14213D?style=for-the-badge&logo=kotlin&logoColor=white">
 <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack_Compose-14213D?style=for-the-badge&logo=jetpackcompose&logoColor=white">
@@ -17,8 +17,9 @@
 
 </div>
 
-**Mein Gedanke:** Einfach loslaufen statt Karten lesen. Eine Farbe pro Art, ein Pfeil, keine Navigation, keine Kosten.
+**Mein Gedanke:** Einfach loslaufen statt Karten lesen. Eine Farbe pro Art, ein Pfeil, immer nur der nächste Schritt, keine Kosten.
 
+- **Wegführung:** „300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass und zeigt nur den nächsten Schritt
 - **Passt jetzt:** Ideen nach Uhrzeit und Jahreszeit
 - **Heute los:** Veranstaltungen in Berlin
 - **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt nur Ideen, die gerade passen
@@ -31,7 +32,7 @@
 flowchart TB
     subgraph H["Auf dem Handy"]
         U["Oberfläche<br/>Pfeil, Karte, Glücksrad"] <--> M["AppModell<br/>hält den Zustand"]
-        M --> L["Rechenlogik<br/>Richtung, Öffnungszeiten, Ideen"]
+        M --> L["Rechenlogik<br/>Fußweg, Öffnungszeiten, Ideen"]
         M --> O["Ortsdaten"]
         M --> V["Veranstaltungen"]
         M --> G[("Erkundete Orte<br/>nur lokal")]

@@ -287,7 +287,7 @@ fun OrtBlatt(ort: Ort, a: Ansicht, zu: () -> Unit, merken: (Ort) -> Unit, zumKom
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Button({ zumKompass(ort) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Kompass dorthin") }
+            Button({ zumKompass(ort) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Weg dorthin") }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Knopf("Erkundet".takeIf { ort.id in a.gemerkt } ?: "Speichern", R.drawable.ic_gemerkt, gewaehlt = ort.id in a.gemerkt) { merken(ort) }
                 Knopf("Google Maps") { oeffnen(context, googleMaps(ort)) }

@@ -16,6 +16,7 @@ data class Bereich(val mitte: Punkt, val stand: Long, val orte: List<Ort>, val v
 
 class Ortsdaten(private val context: Context) {
     private val datei = File(context.filesDir, "orte.txt")
+    private val wegedatei = File(context.filesDir, "wege.txt")
 
     fun eisbahnen(): List<Ort> =
         eisbahnenLesen(context.assets.open("eisbahnen.json").use { it.reader().readText() })
@@ -37,7 +38,7 @@ class Ortsdaten(private val context: Context) {
         for (pause in listOf(0L, 8_000L, 20_000L)) {
             delay(pause)
             try {
-                val json = http(SERVER, "data=" + URLEncoder.encode(abfrage(mitte), "UTF-8"), "application/x-www-form-urlencoded")
+                val json = postpass(abfrage(mitte))
                 val orte = osmLesen(json).ifEmpty { throw IOException("Keine Orte erhalten") }
                 val stand = System.currentTimeMillis()
                 sicherSchreiben(datei, "${mitte.lat};${mitte.lon};$stand;$FASSUNG\n$json")
@@ -50,6 +51,25 @@ class Ortsdaten(private val context: Context) {
         }
         throw fehler!!
     }
+
+    fun netzGespeichert(): Netz? = runCatching {
+        val (kopf, json) = wegedatei.readText().split("\n", limit = 2)
+        val (lat, lon, stand) = kopf.split(";")
+        netzLesen(json, Punkt(lat.toDouble(), lon.toDouble()), stand.toLong())
+    }.getOrNull()
+
+    /** Fußwege um den gerundeten Standort. Die Route rechnet das Handy, der Dienst erfährt weder Start noch Ziel. */
+    suspend fun netzLaden(hier: Punkt): Netz = withContext(Dispatchers.IO) {
+        val mitte = gerundet(hier)
+        val stand = System.currentTimeMillis()
+        val json = postpass(wegeabfrage(mitte), "&" + URLEncoder.encode("options[geojson]", "UTF-8") + "=false")
+        val netz = netzLesen(json, mitte, stand)
+        sicherSchreiben(wegedatei, "${mitte.lat};${mitte.lon};$stand\n$json")
+        netz
+    }
+
+    private fun postpass(sql: String, dazu: String = "") =
+        http(SERVER, "data=" + URLEncoder.encode(sql, "UTF-8") + dazu, "application/x-www-form-urlencoded")
 
     companion object {
         /**
@@ -64,6 +84,21 @@ class Ortsdaten(private val context: Context) {
             "contact:website", "addr:street", "addr:housenumber", "addr:postcode", "addr:city",
             "cuisine", "outdoor_seating", "sport",
         )
+
+        private const val ZU_FUSS = "('yes','designated','permissive')"
+
+        /** Alles, wo man zu Fuß gehen darf, als kompakte Linien. */
+        fun wegeabfrage(m: Punkt): String {
+            val box = "%.3f,%.3f,%.3f,%.3f".format(Locale.ROOT, m.lon - NETZ_LON, m.lat - NETZ_LAT, m.lon + NETZ_LON, m.lat + NETZ_LAT)
+            return """SELECT tags->>'highway' AS h, tags->>'name' AS n, tags->>'foot' AS f, tags->>'access' AS a,
+ST_AsEncodedPolyline(ST_GeometryN(geom,1),6) AS g
+FROM postpass_line WHERE geom && ST_MakeEnvelope($box,4326) AND tags->>'highway' IN ('footway','path','pedestrian','steps',
+'living_street','residential','service','unclassified','tertiary','tertiary_link','secondary','secondary_link','primary',
+'primary_link','track','cycleway','trunk')
+AND coalesce(tags->>'foot','') NOT IN ('no','private')
+AND (coalesce(tags->>'access','') NOT IN ('no','private') OR tags->>'foot' IN $ZU_FUSS)
+AND (tags->>'highway' NOT IN ('cycleway','trunk') OR tags->>'foot' IN $ZU_FUSS)"""
+        }
 
         /** Rechteck von rund 9 km in jede Richtung um den gerundeten Punkt. */
         fun abfrage(m: Punkt): String {

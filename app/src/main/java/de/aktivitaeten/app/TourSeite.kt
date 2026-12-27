@@ -43,14 +43,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -148,7 +145,7 @@ private fun ColumnScope.Auswahl(modell: AppModell, a: Ansicht) {
                 nichts && imKiez -> "Die Kiez-Tour lässt sich gerade nicht laden."
                 nichts -> "Dafür finde ich gerade keine 3 Stationen. Nimm mehr Arten oder eine andere Strecke."
                 dreht -> "Mal sehen …"
-                else -> "${if (imKiez) minOf(KIEZ_STATIONEN, kiez?.stationen(thema)?.size ?: 0) else STATIONEN} geheime Stationen. Du siehst nur Pfeil und Entfernung."
+                else -> "${if (imKiez) minOf(KIEZ_STATIONEN, kiez?.stationen(thema)?.size ?: 0) else STATIONEN} geheime Stationen. Du siehst immer nur den nächsten Schritt."
             },
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -163,16 +160,15 @@ private fun ColumnScope.Unterwegs(modell: AppModell, t: Tour, hier: Punkt) {
     var beenden by rememberSaveable { mutableStateOf(false) }
     var keinAnderes by remember(t.stelle) { mutableStateOf(false) }
     val weg = entfernung(hier, t.station.punkt)
-    Pfeil(kompass.grad, richtung(hier, t.station.punkt), false, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp))
+    val fuehrung = rememberFuehrung(modell, t.station.punkt)
+    Pfeil(kompass.grad, fuehrung.schritt, richtung(hier, t.station.punkt), false, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp))
     Column(Modifier.padding(horizontal = 20.dp)) {
-        val gross = with(LocalDensity.current) { 108.dp.toSp() }
-        Text(entfernungText(weg), style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = gross, lineHeight = gross), maxLines = 1)
-        Text("Ziel geheim", style = MaterialTheme.typography.headlineMedium)
-        Text("Noch etwa ${entfernungText(t.rest(hier))} Fußweg bis zum Ende", style = MaterialTheme.typography.titleLarge)
+        NaechsterSchritt(fuehrung, weg)
+        Text("Ziel geheim, noch etwa ${entfernungText(t.rest(hier))} bis zum Ende der Tour", style = MaterialTheme.typography.titleLarge)
         Text(
             when {
                 keinAnderes -> "In der Nähe gibt es gerade kein anderes Ziel."
-                else -> kompassHinweis(standort, kompass) ?: "Luftlinie. Lass die App offen, dann deckt sich die Karte bei der Ankunft auf."
+                else -> kompassHinweis(standort, kompass) ?: if (fuehrung.stand == Wegstand.DA) "Lass die App offen, dann deckt sich die Karte bei der Ankunft auf." else wegHinweis(fuehrung)
             },
             Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
         )
