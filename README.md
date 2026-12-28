@@ -1,35 +1,36 @@
+<h1 align="center"><img src="docs/kopf.png" width="100%" alt="Aktivitäten: Einfach loslaufen statt Karten lesen. Android-App für Berlin"></h1>
+
 <div align="center">
-
-<img src="docs/icon.png" width="96" alt="">
-
-# Aktivitäten
 
 **Ein Pfeil führt dich zu Fuß zum nächsten Späti, zur nächsten Bar oder zum nächsten Essen.**
 
-<img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-14213D?style=for-the-badge&logo=kotlin&logoColor=white">
-<img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack_Compose-14213D?style=for-the-badge&logo=jetpackcompose&logoColor=white">
-<img alt="MapLibre" src="https://img.shields.io/badge/MapLibre-14213D?style=for-the-badge&logo=maplibre&logoColor=white">
-<img alt="OpenStreetMap" src="https://img.shields.io/badge/OpenStreetMap-14213D?style=for-the-badge&logo=openstreetmap&logoColor=white">
+<a href="docs/demo/index.html"><img src="docs/bilder/demo.png" width="300" alt="Demo zum Anklicken"></a>
 
-<br><br>
-
-<img src="docs/kopf.png" width="100%" alt="Drei nachgezeichnete Bildschirme der App mit erfundenen Orten: Startseite mit Vorschlag, Kompass mit Abbiegepfeil und Glücksrad">
+<sub>Datei herunterladen und im Browser öffnen. Läuft ohne Installation, alle Orte darin sind erfunden.</sub>
 
 </div>
 
-**Mein Gedanke:** Einfach loslaufen statt Karten lesen. Eine Farbe pro Art, ein Pfeil, immer nur der nächste Schritt, keine Kosten.
+## Eine Farbe pro Art
 
-- **Wohin jetzt?** Beim Öffnen ein Vorschlag, der gerade passt. Einmal tippen und loslaufen
-- **Wegführung:** „300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass und zeigt nur den nächsten Schritt
-- **Passt jetzt:** Ideen nach Uhrzeit und Jahreszeit
-- **Heute los:** Veranstaltungen in Berlin
-- **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast
-- **Zufallstour:** Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Spielkarte mit Infos und Empfehlung auf
-- **Kiez-Tour:** Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz
+<img src="docs/bilder/arten.png" width="100%" alt="Farbige Felder: Späti gelb, Essen rot, Bar lila, Café braun, Kultur violett, Natur hellgrün, Spiel und Sauna orange, Eislaufen hellblau, Baden petrol">
+
+Ein Pfeil, immer nur der nächste Schritt, keine Kosten. Eislaufen und Baden erscheinen nur, wenn die Jahreszeit passt.
+
+## Was die App kann
+
+<table>
+<tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Wohin jetzt?</b><br>Beim Öffnen ein Vorschlag, der zu Uhrzeit und Jahreszeit passt. Einmal tippen und loslaufen.</td></tr>
+<tr><td><img src="docs/bilder/weg.svg" width="56" alt=""></td><td><b>Wegführung</b><br>„300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass.</td></tr>
+<tr><td><img src="docs/bilder/heute.svg" width="56" alt=""></td><td><b>Heute los</b><br>Veranstaltungen in Berlin.</td></tr>
+<tr><td><img src="docs/bilder/rad.svg" width="56" alt=""></td><td><b>Glücksrad</b><br>Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast.</td></tr>
+<tr><td><img src="docs/bilder/tour.svg" width="56" alt=""></td><td><b>Zufallstour</b><br>Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Karte mit Infos und Empfehlung auf.</td></tr>
+<tr><td><img src="docs/bilder/kiez.svg" width="56" alt=""></td><td><b>Kiez-Tour</b><br>Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz.</td></tr>
+</table>
 
 ## Aufbau
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#14213D", "primaryTextColor": "#FFFFFF", "primaryBorderColor": "#FFC400", "lineColor": "#7A6A20", "clusterBkg": "#FFC400", "clusterBorder": "#FFC400", "titleColor": "#241C00", "edgeLabelBackground": "#14213D", "tertiaryTextColor": "#241C00"}}}%%
 flowchart TB
     subgraph H["Auf dem Handy"]
         U["Oberfläche<br/>Pfeil, Karte, Glücksrad"] <--> M["AppModell<br/>hält den Zustand"]
@@ -43,8 +44,10 @@ flowchart TB
     U -->|Kartenkacheln| K["OpenFreeMap"]
 ```
 
+<img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-241C00?style=for-the-badge&logo=kotlin&logoColor=FFC400"> <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack_Compose-241C00?style=for-the-badge&logo=jetpackcompose&logoColor=FFC400"> <img alt="MapLibre" src="https://img.shields.io/badge/MapLibre-241C00?style=for-the-badge&logo=maplibre&logoColor=FFC400"> <img alt="OpenStreetMap" src="https://img.shields.io/badge/OpenStreetMap-241C00?style=for-the-badge&logo=openstreetmap&logoColor=FFC400">
+
 ## Bauen und Daten
 
 Der genaue Standort bleibt auf dem Handy. Bauen, Datenquellen und Regeln stehen in [docs/technik.md](docs/technik.md).
 
-<sub>Das Bild zeigt erfundene Orte.</sub>
+<sub>Die Bilder sind nachgezeichnet und zeigen erfundene Orte.</sub>
