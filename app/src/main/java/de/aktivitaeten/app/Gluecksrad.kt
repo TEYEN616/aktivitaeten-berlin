@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,7 +173,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 124.dp)) {
             Text(unten.titel, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (fund == null) {
-                Text(if (dreht) "Mal sehen …" else "Wische das Rad an oder tippe auf „Drehen“.", style = MaterialTheme.typography.titleLarge)
+                Text(if (dreht) "Mal sehen …" else "Tippe auf das Rad oder wische es an.", style = MaterialTheme.typography.titleLarge)
             } else {
                 Column(
                     Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { details(fund.ort) }.heightIn(min = 48.dp)
@@ -223,7 +224,7 @@ fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, dre
     var gezogen by remember { mutableFloatStateOf(0f) }
     val beschreibung = if (geheim) "Glücksrad mit geheimen Zielen" else "Glücksrad mit " + felder.map { it.titel }.distinct().joinToString(", ")
     Canvas(
-        modifier.semantics { contentDescription = beschreibung }.pointerInput(Unit) {
+        modifier.semantics { contentDescription = beschreibung }.pointerInput(Unit) { detectTapGestures { start(true) } }.pointerInput(Unit) {
             detectDragGestures(
                 onDragStart = { gezogen = 0f },
                 onDragEnd = { if (abs(gezogen) > 8f) start(gezogen > 0) },

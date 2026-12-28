@@ -52,7 +52,6 @@ fun OrtSeite(modell: AppModell, ort: Ort, a: Ansicht, kompass: () -> Unit, wegDo
             val weg = a.hier?.let { "${entfernungText(entfernung(it, ort.punkt))} Luftlinie" }.orEmpty()
             Ortskarte(ort, a, weg, tipps, ausfuehrlich = true) {
                 Knopf("Details") { oeffnen(context, googleMaps(ort)) }
-                ort.link?.let { Knopf("Webseite") { oeffnen(context, it) } }
             }
         }
         FlowRow(
