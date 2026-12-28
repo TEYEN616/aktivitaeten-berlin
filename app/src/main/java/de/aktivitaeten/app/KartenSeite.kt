@@ -1,6 +1,7 @@
 package de.aktivitaeten.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -29,6 +31,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,8 +48,8 @@ fun KartenSeite(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Karte(modell, a, laden, detail, Modifier.fillMaxSize())
             Row(Modifier.statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AufKarte { Knopf("Offen", gewaehlt = a.filter.nurOffen, klick = modell::nurOffeneUmschalten) }
-                AufKarte { Knopf("Ort", R.drawable.ic_plus) { modell.neu.value = Entwurf() } }
+                AufKarte { Offenknopf(a.filter.nurOffen, modell::nurOffeneUmschalten) }
+                AufKarte { Knopf("Ort", gewaehlt = null, modifier = Modifier.semantics { contentDescription = "Ort eintragen" }) { modell.neu.value = Entwurf() } }
             }
             Quellenzeile(Modifier.align(Alignment.BottomStart))
         }
@@ -61,6 +66,17 @@ fun KartenSeite(
 /** Knöpfe direkt auf der Karte brauchen einen Grund, sonst liest man sie nicht. */
 @Composable
 private fun AufKarte(knopf: @Composable () -> Unit) = Surface(shape = CircleShape, color = LocalSchildfarbe.current, contentColor = LocalContentColor.current, content = knopf)
+
+/** Uhr statt Text; eingeschaltet sind die Farben umgedreht. */
+@Composable
+private fun Offenknopf(an: Boolean, klick: () -> Unit) {
+    val schrift = LocalContentColor.current
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent).border(1.5.dp, schrift, CircleShape)
+            .toggleable(an, role = Role.Switch) { klick() },
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(R.drawable.ic_jetzt), "Nur offene zeigen", Modifier.size(24.dp), tint = if (an) LocalSchildfarbe.current else schrift) }
+}
 
 /** Vorgeschriebene Nennung der Datenquellen, immer sichtbar. */
 @Composable
@@ -126,7 +142,7 @@ private fun Kasten(
                             Text(kurz, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else {
                             Text(titel, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(text, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     schild?.let { Icon(painterResource(it.bild), null, Modifier.size(if (klein) 24.dp else 32.dp)) }

@@ -77,6 +77,9 @@ data class Ort(
 ) {
     val art get() = if (kiez != null) "Kiez-Tour" else kategorie.titel
 
+    /** Parks ohne eingetragene Zeiten sind frei zugänglich. */
+    val immerOffen get() = kategorie == Kategorie.NATUR && zeiten.isNullOrBlank()
+
     private val oeffnung by lazy { Oeffnungszeiten.lesen(zeiten) }
 
     /** Zeiten, die an diesem Tag gelten; null = Saison dafür nicht bekannt. */
@@ -108,6 +111,7 @@ data class Ort(
             val t = naechsterTermin(jetzt) ?: return Status.ZU
             return if (t.von.toLocalDate() <= tag) Status.OFFEN else Status.UNBEKANNT
         }
+        if (immerOffen) return Status.OFFEN
         if (saisonZu(tag)) return Status.ZU
         return zeitenAm(tag)?.status(jetzt) ?: Status.UNBEKANNT
     }
@@ -125,6 +129,7 @@ data class Ort(
         else status(jetzt) == Status.OFFEN || status(jetzt) == Status.UNBEKANNT && kategorie in DRAUSSEN
 
     fun heuteText(tag: LocalDate): String {
+        if (immerOffen) return "immer offen"
         val s = saison
         if (s != null && saisonZu(tag)) {
             return if (s.von != null && tag < s.von) "Saison ab ${datum(s.von)}" else "Saison beendet"

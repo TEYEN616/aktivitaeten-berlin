@@ -87,7 +87,7 @@ fun Ortskarte(o: Ort, a: Ansicht, ecke: String, tipps: List<String>, modifier: M
             }
             val tag = a.jetzt.toLocalDate()
             val zeiten = o.termine.isEmpty() && o.kiez == null
-            if (zeiten && o.status(a.jetzt) != Status.UNBEKANNT) {
+            if (zeiten && !o.immerOffen && o.status(a.jetzt) != Status.UNBEKANNT) {
                 Text("Heute: " + o.heuteText(tag))
                 if (ausfuehrlich) Text("Morgen: " + o.heuteText(tag.plusDays(1)))
                 if (ausfuehrlich && o.saison == null && sonderzeitenWahrscheinlich(tag)) Text("Heute gelten oft Sonderzeiten.")

@@ -513,6 +513,18 @@ class LogikTest {
         assertFalse(Schild.NATUR in artenJetzt(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
     }
 
+    @Test fun parksHabenImmerOffen() {
+        val nachts = zeit("2027-01-13T02:00")
+        val park = ort("park", Kategorie.NATUR, 52.52, 13.4)
+        val umzaeunt = ort("umzaeunt", Kategorie.NATUR, 52.52, 13.4, "Mo-Su 08:00-18:00")
+        assertEquals("immer offen", statusText(park, nachts))
+        assertEquals("immer offen", park.heuteText(nachts.toLocalDate()))
+        // Eingetragene Zeiten gelten weiter, auch im Filter „Nur offene“.
+        assertEquals(Status.ZU, umzaeunt.status(nachts))
+        assertEquals(listOf("park"), filtern(listOf(park, umzaeunt), mitte, Filter(nurOffen = true), nachts).map { it.ort.id })
+        assertEquals(Status.UNBEKANNT, ort("bad", Kategorie.BADEN, 52.52, 13.4).status(nachts))
+    }
+
     @Test fun sicherungErgaenztNur() {
         val a = ort("a", Kategorie.BAR, 52.52, 13.405).copy(name = "Neu", notiz = "x")
         val b = ort("b", Kategorie.CAFE, 52.52, 13.405, "24/7")

@@ -50,7 +50,7 @@ Karte (Vorschlag), Kompass, Glücksrad und Zufallstour schlagen nichts vor, was 
 - Erst kommt sicher Offenes bis 35 km Entfernung, dann Orte mit unbekannten Zeiten, und die nur zur üblichen Uhrzeit (Café bis 17 Uhr, Bar ab 18 Uhr).
 - Späti, Bar, Essen und Café werden nur bis 5 km vorgeschlagen. Weiter entfernte stehen trotzdem auf der Karte. Nur das
   Rad nimmt sie bis 35 km, wenn in der Nähe nichts passt, und nennt die Entfernung.
-- Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen. Vorgeschlagen werden sie nur bei Tageslicht, außer es gibt sonst nichts. Parks kommen am Rad nicht vor.
+- Parks ohne eingetragene Zeiten haben immer offen, eingetragene gelten. Badestellen und Tischtennisplatten ohne Zeiten gelten beim Vorschlagen als offen. Vorgeschlagen werden sie nur bei Tageslicht, außer es gibt sonst nichts. Parks kommen am Rad nicht vor.
 - Am Rad und auf der Karte fehlen Arten, bei denen gerade nichts offen hat. Am Rad zählt dabei auch die Entfernung.
 - Vorstellungen (bis 5 Stunden oder ohne bekanntes Ende) fallen ab Beginn heraus, Ausstellungen und Märkte erst am Ende.
 - Kinos und Theater aus OpenStreetMap haben keine Anfangszeiten, dort zählen nur die Öffnungszeiten.
@@ -81,8 +81,9 @@ speichert, die Öffnungszeiten kommen frisch aus den geladenen Daten.
 
 ## Profil
 
-Name, Farbe und Bild liegen nur auf dem Handy, ein Konto gibt es nicht. Das Bild kommt aus der Fotoauswahl von Android, ohne
-Zugriff auf andere Fotos, und wird als kleines Quadrat ohne Aufnahmeort gespeichert.
+Name, Farbe und Bild liegen nur auf dem Handy, ein Konto gibt es nicht. Das Bild kommt aus der Fotoauswahl
+von Android oder der Kamera-App, beides ohne Berechtigung für Fotos oder Kamera. Gespeichert wird ein Quadrat aus der Mitte mit
+1080 Pixeln, ohne Aufnahmeort. „Teilen“ gibt der gewählten App über einen `FileProvider` nur eine Kopie dieses Bilds frei.
 
 „Orte als Datei sichern“ schreibt alle eigenen Orte als JSON in
 eine selbst gewählte Datei. „Orte aus Datei holen“ ergänzt nur fehlende Orte und ändert oder löscht nichts.

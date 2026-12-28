@@ -1,5 +1,10 @@
 package de.aktivitaeten.app
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Bitmap.createBitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.RectF
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -28,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,6 +52,10 @@ import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.textAnchor
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
@@ -93,7 +103,7 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, modifie
             m.uiSettings.isAttributionEnabled = false
             m.cameraPosition = modell.kamera ?: CameraPosition.Builder().target(BERLIN).zoom(10.0).build()
             m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dunkel) "fiord" else "liberty")) {
-                ebenen(it, dunkel)
+                ebenen(it, dunkel, context)
                 stil = it
             }
             m.addOnMapClickListener { stelle ->
@@ -125,7 +135,7 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, modifie
                 Feature.fromGeometry(Point.fromLngLat(t.ort.punkt.lon, t.ort.punkt.lat)).apply {
                     addStringProperty("id", t.ort.id)
                     addStringProperty("name", t.ort.name)
-                    addStringProperty("farbe", "#%06X".format(t.ort.kategorie.schild.farbe and 0xFFFFFF))
+                    addStringProperty("art", t.ort.kategorie.schild.name)
                 }
             }),
         )
@@ -179,21 +189,42 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, modifie
     }
 }
 
-private fun ebenen(s: Style, dunkel: Boolean) {
+/** Das Symbol aus der Auswahlleiste auf seiner Farbe. */
+private fun marke(context: Context, art: Schild, rand: Int): Bitmap {
+    val mass = context.resources.displayMetrics
+    val seite = (30 * mass.density).toInt()
+    val mitte = seite / 2f
+    val b = createBitmap(mass, seite, seite, Bitmap.Config.ARGB_8888)
+    val flaeche = Canvas(b)
+    val farbe = Paint(Paint.ANTI_ALIAS_FLAG)
+    flaeche.drawCircle(mitte, mitte, mitte, farbe.apply { color = rand })
+    flaeche.drawCircle(mitte, mitte, mitte - 1.5f * mass.density, farbe.apply { color = art.farbe.toInt() })
+    val innen = (6 * mass.density).toInt()
+    context.getDrawable(art.bild)!!.mutate().apply {
+        setTint(art.schrift.toInt())
+        setBounds(innen, innen, seite - innen, seite - innen)
+        draw(flaeche)
+    }
+    return b
+}
+
+private fun ebenen(s: Style, dunkel: Boolean, context: Context) {
     s.addSource(GeoJsonSource("orte"))
     s.addSource(GeoJsonSource("ich"))
     val rand = if (dunkel) "#0E1922" else "#FFFFFF"
+    Schild.entries.forEach { s.addImage(it.name, marke(context, it, rand.toColorInt())) }
     s.addLayer(
-        CircleLayer("orte-punkte", "orte").withProperties(
-            circleColor(Expression.toColor(Expression.get("farbe"))),
-            circleRadius(
+        SymbolLayer("orte-punkte", "orte").withProperties(
+            iconImage(Expression.get("art")),
+            iconSize(
                 Expression.interpolate(
                     Expression.linear(), Expression.zoom(),
-                    Expression.stop(10, 2.5f), Expression.stop(14, 6f), Expression.stop(17, 10f),
+                    Expression.stop(10, 0.6f), Expression.stop(14, 0.9f), Expression.stop(17, 1.1f),
                 ),
             ),
-            circleStrokeColor(rand),
-            circleStrokeWidth(1.5f),
+            // Jeder Ort bleibt sichtbar, auch wenn sich Symbole überdecken.
+            iconAllowOverlap(true),
+            iconIgnorePlacement(true),
         ),
     )
     s.addLayer(
@@ -202,7 +233,7 @@ private fun ebenen(s: Style, dunkel: Boolean) {
             textFont(arrayOf("Noto Sans Regular")),
             textSize(12f),
             textAnchor("top"),
-            textOffset(arrayOf(0f, 0.9f)),
+            textOffset(arrayOf(0f, 1.4f)),
             textColor(if (dunkel) "#E6EDF2" else "#12202A"),
             textHaloColor(rand),
             textHaloWidth(1.5f),

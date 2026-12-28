@@ -174,7 +174,7 @@ fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, m
 fun Punktfarbe(k: Kategorie) = Box(Modifier.size(14.dp).background(Color(k.schild.farbe), CircleShape))
 
 fun statusText(o: Ort, jetzt: LocalDateTime) = if (o.kiez != null) "ohne Öffnungszeiten" else if (o.termine.isNotEmpty()) terminText(o, jetzt) else when (o.status(jetzt)) {
-    Status.OFFEN -> "jetzt geöffnet"
+    Status.OFFEN -> if (o.immerOffen) "immer offen" else "jetzt geöffnet"
     Status.ZU -> "geschlossen"
     Status.UNBEKANNT -> "Zeiten unbekannt"
 }
