@@ -16,7 +16,7 @@ android {
         versionName = "0.2"
         // Nur das eigene Handy: spart die Bibliotheken für andere Prozessoren.
         ndk { abiFilters += "arm64-v8a" }
-        manifestPlaceholders["appName"] = "Aktivitäten"
+        manifestPlaceholders["appName"] = "Umme Ecke"
     }
     buildTypes {
         // Haupt-App, nur aus main bauen: assembleStabil
@@ -24,7 +24,7 @@ android {
         // Test-App für alles andere, liegt mit eigenen Daten daneben: assembleDebug
         debug {
             applicationIdSuffix = ".test"
-            manifestPlaceholders["appName"] = "Aktivitäten Test"
+            manifestPlaceholders["appName"] = "Umme Ecke Test"
         }
     }
     compileOptions {

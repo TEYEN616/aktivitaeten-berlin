@@ -13,8 +13,8 @@ Auf dem Handy liegen zwei Apps nebeneinander, jede mit eigenen Orten:
 
 | App | Kennung | Bauen | Inhalt |
 |---|---|---|---|
-| Aktivitäten | `de.aktivitaeten.app` | `./gradlew assembleStabil`, ergibt `stabil/app-stabil.apk` | nur Stand von `main` |
-| Aktivitäten Test | `de.aktivitaeten.app.test` | `./gradlew assembleDebug` | neue Features aus Branches |
+| Umme Ecke | `de.aktivitaeten.app` | `./gradlew assembleStabil`, ergibt `stabil/app-stabil.apk` | nur Stand von `main` |
+| Umme Ecke Test | `de.aktivitaeten.app.test` | `./gradlew assembleDebug` | neue Features aus Branches |
 
 Nur überschreiben (`install -r`), nie deinstallieren: Sonst sind die gespeicherten Orte weg.
 
