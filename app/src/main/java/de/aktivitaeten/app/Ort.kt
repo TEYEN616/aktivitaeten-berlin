@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 enum class Kategorie(val titel: String) {
     SPAETI("Späti"), BAR("Bar"), RESTAURANT("Restaurant"), IMBISS("Imbiss"), CAFE("Café"), EIS("Eislaufen"),
-    KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel & Sauna"), BADEN("Baden"), TERMIN("Veranstaltung"),
+    KULTUR("Kultur"), NATUR("Natur"), SPASS("Spiel"), BADEN("Baden"), TERMIN("Veranstaltung"),
 
     /** Nur aus den erkundeten Orten: Adressen, Läden und Ähnliches. */
     ANDERES("Erkundeter Ort"),
@@ -32,7 +32,7 @@ enum class Schild(val titel: String, val farbe: Long, val schrift: Long, vararg 
     BADEN("Baden", 0xFF00707F, 0xFFFFFFFF, Kategorie.BADEN),
     KULTUR("Kultur", 0xFF4A2A9C, 0xFFEFE7FF, Kategorie.KULTUR),
     NATUR("Natur", 0xFFA8D86B, 0xFF17300A, Kategorie.NATUR),
-    SPASS("Spiel & Sauna", 0xFFFF7A1A, 0xFF2B1100, Kategorie.SPASS, Kategorie.TISCHTENNIS),
+    SPASS("Spiel", 0xFFFF7A1A, 0xFF2B1100, Kategorie.SPASS, Kategorie.TISCHTENNIS),
 }
 
 /** Eislaufen und Baden nur, wenn die Jahreszeit passt. */

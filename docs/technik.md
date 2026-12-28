@@ -36,7 +36,8 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 - Die Karte ist die Startseite. Unten stehen immer Karte, Rad, Tour und Profil, nur beim Kompass nicht.
 - „Loslaufen“ öffnet überall den Kompass mit einem festen Ziel, „Zur Karte“ beendet ihn. Die Zurück-Geste führt von jeder Seite zur Karte.
 - Ort-Details sind ein Blatt über der Seite, von der man kommt. Die Zurück-Geste schließt zuerst das Blatt.
-- Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station.
+- Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station. Der Pfeil verkleinert ihn auf eine Zeile.
+- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Gibt es nur eine, kommt deren nächster Ort. Die Karte zeigt dabei weiter alles.
 - Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
 
 ## Was erscheint und was vorgeschlagen wird
@@ -48,7 +49,7 @@ Karte (Vorschlag), Kompass, Glücksrad und Zufallstour schlagen nichts vor, was 
 
 - Erst kommt sicher Offenes bis 35 km Entfernung, dann Orte mit unbekannten Zeiten, und die nur zur üblichen Uhrzeit (Café bis 17 Uhr, Bar ab 18 Uhr).
 - Späti, Bar, Essen und Café werden nur bis 5 km vorgeschlagen. Weiter entfernte stehen trotzdem auf der Karte.
-- Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen. Am Rad kommen sie nur bei Tageslicht vor.
+- Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen. Vorgeschlagen werden sie nur bei Tageslicht, außer es gibt sonst nichts. Parks kommen am Rad nicht vor.
 - Am Rad und auf der Karte fehlen Arten, bei denen gerade nichts offen hat. Am Rad zählt dabei auch die Entfernung.
 - Vorstellungen (bis 5 Stunden oder ohne bekanntes Ende) fallen ab Beginn heraus, Ausstellungen und Märkte erst am Ende.
 - Kinos und Theater aus OpenStreetMap haben keine Anfangszeiten, dort zählen nur die Öffnungszeiten.
@@ -79,7 +80,10 @@ speichert, die Öffnungszeiten kommen frisch aus den geladenen Daten.
 
 ## Profil
 
-Name und Farbe liegen nur auf dem Handy, ein Konto gibt es nicht. „Orte als Datei sichern“ schreibt alle eigenen Orte als JSON in
+Name, Farbe und Bild liegen nur auf dem Handy, ein Konto gibt es nicht. Das Bild kommt aus der Fotoauswahl von Android, ohne
+Zugriff auf andere Fotos, und wird als kleines Quadrat ohne Aufnahmeort gespeichert.
+
+„Orte als Datei sichern“ schreibt alle eigenen Orte als JSON in
 eine selbst gewählte Datei. „Orte aus Datei holen“ ergänzt nur fehlende Orte und ändert oder löscht nichts.
 
 ## Zufallstour

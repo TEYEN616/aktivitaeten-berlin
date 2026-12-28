@@ -5,12 +5,16 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.net.Uri
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.util.Log
@@ -34,8 +38,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
-/** [index]: der wievielte Vorschlag. [ort]: festes Ziel, auch wenn unterwegs etwas anderes näher kommt. */
-data class Zielwahl(val index: Int = 0, val ort: Ort? = null)
+/** [index]: der wievielte Vorschlag. [ort]: festes Ziel, auch wenn unterwegs etwas anderes näher kommt.
+ * [art]: von „Alle“ zufällig gezogen. */
+data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val art: Schild? = null)
 
 data class Ansicht(
     val jetzt: LocalDateTime = LocalDateTime.now(),
@@ -50,8 +55,8 @@ data class Ansicht(
     /** Festes Ziel: Dann zählt seine Art, nicht die Auswahl auf der Karte. */
     val gewaehlt: Boolean = false,
     val rad: List<Radfeld> = emptyList(),
-    /** Für die Auswahl am Glücksrad: je Art ein Feld. */
-    val radArten: List<Radfeld> = emptyList(),
+    /** Je Art, für die es gerade etwas gibt, ein Feld mit den besten Orten. */
+    val artenJetzt: List<Radfeld> = emptyList(),
     val tourArten: List<Schild> = emptyList(),
     /** Zur Auswahl auf der Karte: Arten, bei denen gerade etwas offen hat, egal wie weit weg. */
     val kartenArten: List<Schild> = emptyList(),
@@ -105,10 +110,14 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     val neu = MutableStateFlow<Entwurf?>(null)
     private val profilspeicher = Profilspeicher(app)
     val profil = MutableStateFlow(profilspeicher.lesen())
+    val profilbild = MutableStateFlow<Bitmap?>(null)
     val erlaubt = MutableStateFlow(darfOrten())
 
     /** Kamera der Karte, damit sie beim Wechsel der Reiter bleibt. */
     var kamera: org.maplibre.android.camera.CameraPosition? = null
+
+    /** Der Vorschlag unter der Karte, auf eine Zeile verkleinert. */
+    var kastenKlein by mutableStateOf(false)
 
     private val uhr = flow { while (true) { emit(LocalDateTime.now()); delay(30_000) } }
 
@@ -125,6 +134,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
                 veranstaltungen.gespeichert()?.let { (tag, liste) -> termineVom = tag; termine = liste }
                 gemerkt.value = merkliste.lesen()
                 tour.value = tourspeicher.lesen()
+                profilbild.value = profilspeicher.bildLesen()
             }
             bereit = true
             laden.update { it.copy(stand = bereich?.stand) }
@@ -259,7 +269,10 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
 
     fun schildWaehlen(s: Schild) {
         filter.update { it.copy(schild = s) }
-        zielwahl.value = Zielwahl()
+        val a = ansicht.value
+        val art = if (s == Schild.JETZT) andereArt(a.artenJetzt, a.ziel?.ort?.kategorie?.schild) else null
+        // Gibt es nachts nur eine Art, kommt ihr nächster Ort.
+        zielwahl.update { Zielwahl(if (art != null && art == it.art) it.index + 1 else 0, art = art) }
     }
 
     fun nurOffeneUmschalten() = filter.update { it.copy(nurOffen = !it.nurOffen) }
@@ -287,6 +300,20 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     suspend fun adressenSuchen(text: String): List<Ort>? = withContext(Dispatchers.IO) { adressen(getApplication(), text) }
 
     fun profilSetzen(p: Profil) { profil.value = p; profilspeicher.schreiben(p) }
+
+    /** Falsch, wenn sich das Bild nicht lesen lässt. Das alte bleibt dann. */
+    suspend fun profilbildSetzen(quelle: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            profilbild.value = profilspeicher.bildSchreiben(quelle)
+            true
+        } catch (e: Exception) {
+            // Je nach Foto-App kommen verschiedene Fehler, auch fehlende Rechte.
+            Log.w("Profilbild", e)
+            false
+        }
+    }
+
+    fun profilbildLoeschen() { profilspeicher.bildLoeschen(); profilbild.value = null }
 
     /** Schreibt alle eigenen Orte in die gewählte Datei und liest sie zur Kontrolle zurück. */
     suspend fun sichern(ziel: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -319,11 +346,11 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         neue.size - vorher
     }
 
-    fun zielSetzen(o: Ort) { zielwahl.value = Zielwahl(-1, o) }
+    fun zielSetzen(o: Ort) { zielwahl.update { Zielwahl(-1, o, it.art) } }
 
     /** Der gezeigte Vorschlag bleibt das Ziel, bis man etwas anderes wählt. Ein festes Ziel geht vor. */
     fun zielFesthalten(o: Ort) = zielwahl.update { if (it.ort == null) it.copy(ort = o) else it }
-    fun kompassBeenden() { zielwahl.value = Zielwahl() }
+    fun kompassBeenden() = zielwahl.update { Zielwahl(maxOf(it.index, 0), art = it.art) }
     private fun alleOrte() = sichtbar(orte.value, gemerkt.value)
     private fun merker() = gemerkt.value.mapTo(HashSet()) { it.id }
     private fun punkt() = hier.value?.let { Punkt(it.latitude, it.longitude) }
@@ -346,7 +373,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     fun tourWeiter() { tour.value?.let { tourSetzen(if (it.letzte) null else weiter(it, alleOrte(), merker(), punkt(), LocalDateTime.now())) } }
 
     /** Einmal pro Tour. Falsch, wenn es in der Nähe nichts anderes gibt; dann bleibt der Versuch erhalten. */
-    fun neuDrehen(): Boolean {
+    fun stationTauschen(): Boolean {
         val t = tour.value ?: return false
         val neu = andereStation(t, alleOrte(), merker(), punkt() ?: return false, LocalDateTime.now()) ?: return false
         tourSetzen(neu.copy(neuGedreht = true))
@@ -365,9 +392,14 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     val orte = sichtbar(alle, gemerkt).filter { it.kategorie != Kategorie.TISCHTENNIS }
     fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
     val treffer = filtern(orte, hier, filter, jetzt, merker)
+    val artenJetzt = artenJetzt(orte, merker, hier, jetzt)
+    val gezogen = artenJetzt.firstOrNull { it.schild == wahl.art }?.orte?.let { it[wahl.index.mod(it.size)] }
     var idee: Idee? = null
     val ziel = if (wahl.ort != null) {
         treffer(wahl.ort)
+    } else if (filter.schild == Schild.JETZT && gezogen != null) {
+        idee = IDEEN.firstOrNull { it.kategorie == gezogen.ort.kategorie && it.passt(jetzt) }
+        gezogen
     } else if (filter.schild == Schild.JETZT) {
         val ideen = passtJetzt(orte, hier, jetzt, merker)
         ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { (i, o) -> idee = i; treffer(o) }
@@ -386,7 +418,7 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(
         jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
-        radfelder(orte, merker, hier, jetzt), radArten(orte, merker, hier, jetzt), tourArten(orte, merker, hier, jetzt),
-        kartenArten, alle.isNotEmpty() && gemerkt.isEmpty(),
+        radfelder(orte, merker, hier, jetzt), artenJetzt, tourArten(orte, merker, hier, jetzt),
+        kartenArten, alle.isNotEmpty() && gemerkt.isEmpty() && wahl.art == null,
     )
 }

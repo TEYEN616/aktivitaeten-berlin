@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -82,14 +84,14 @@ private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erl
     when {
         t != null -> Kasten(
             Schild.HEUTE, "Deine Tour läuft: Station ${t.stelle + 1} von ${t.stationen.size}",
-            if (t.aufgedeckt) t.station.name else "Ziel geheim", "Weiterlaufen",
+            if (t.aufgedeckt) t.station.name else "Ziel geheim", "Weiterlaufen", kurz = "Tour: Station ${t.stelle + 1} von ${t.stationen.size}", modell = modell,
         ) { oeffne(Seite.TOUR) }
         a.hier == null && !erlaubt -> Kasten(null, "Wo bist du gerade?", "Dein genauer Standort bleibt auf dem Handy.", "Standort erlauben", klick = erlauben)
         a.hier == null -> Kasten(null, "Standort wird gesucht …", "Geht am schnellsten draußen oder am Fenster. Ist der Standort am Handy eingeschaltet?")
         a.ohneEigene && art == Schild.JETZT -> Kasten(
             null, "Wo gehst du gern hin?", "Bars, Cafés, Essen und Spätis erscheinen hier, sobald du sie einträgst.", "Ersten Ort eintragen",
         ) { modell.neu.value = Entwurf() }
-        ziel == null -> Kasten(null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden))
+        ziel == null -> Kasten(null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden), kurz = if (art == Schild.JETZT) "Noch keine Idee" else art.titel, modell = modell)
         else -> Kasten(
             ziel.ort.kategorie.schild,
             when {
@@ -99,29 +101,40 @@ private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erl
                 else -> ziel.ort.kategorie.titel
             },
             "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}, ${statusText(ziel.ort, a.jetzt)}", "Loslaufen",
-            { modell.detail.value = ziel.ort },
+            { modell.detail.value = ziel.ort }, "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}", modell,
         ) { oeffne(Seite.KOMPASS) }
     }
 }
 
-/** [schild] null: neutral weiß, solange es keinen Vorschlag gibt. */
+/** [schild] null: neutral weiß, solange es keinen Vorschlag gibt. Mit [kurz] lässt er sich auf diese eine Zeile verkleinern. */
 @Composable
-private fun Kasten(schild: Schild?, titel: String, text: String, knopf: String? = null, details: (() -> Unit)? = null, klick: () -> Unit = {}) {
+private fun Kasten(
+    schild: Schild?, titel: String, text: String, knopf: String? = null, details: (() -> Unit)? = null, kurz: String? = null, modell: AppModell? = null,
+    klick: () -> Unit = {},
+) {
+    val klein = kurz != null && modell?.kastenKlein == true
     val grund = Color(schild?.farbe ?: Schild.JETZT.schrift)
     CompositionLocalProvider(LocalSchildfarbe provides grund) {
         Flaeche(grund, Color(schild?.schrift ?: Schild.JETZT.farbe), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).clip(KARTE)) {
-            Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = if (klein) 2.dp else 14.dp), Arrangement.spacedBy(10.dp)) {
                 Row(
                     Modifier.fillMaxWidth().then(if (details != null) Modifier.clickable(onClickLabel = "Details öffnen", onClick = details) else Modifier),
                     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(titel, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (klein) {
+                            Text(kurz, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else {
+                            Text(titel, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    schild?.let { Icon(painterResource(it.bild), null, Modifier.size(32.dp)) }
+                    schild?.let { Icon(painterResource(it.bild), null, Modifier.size(if (klein) 24.dp else 32.dp)) }
+                    if (kurz != null && modell != null) IconButton({ modell.kastenKlein = !klein }, Modifier.align(if (klein) Alignment.CenterVertically else Alignment.Top)) {
+                        Icon(painterResource(R.drawable.ic_pfeil), if (klein) "Vergrößern" else "Verkleinern", Modifier.rotate(if (klein) 180f else 0f))
+                    }
                 }
-                knopf?.let { Knopf(it, gewaehlt = null, voll = true, modifier = Modifier.fillMaxWidth(), klick = klick) }
+                if (!klein) knopf?.let { Knopf(it, gewaehlt = null, voll = true, modifier = Modifier.fillMaxWidth(), klick = klick) }
             }
         }
     }

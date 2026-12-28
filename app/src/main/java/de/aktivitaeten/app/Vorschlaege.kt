@@ -39,7 +39,7 @@ val IDEEN = listOf(
     Idee("Abendessen", "Jetzt haben die Küchen auf", Kategorie.RESTAURANT, 17, 22),
     Idee("Kino oder Theater", "Abendprogramm", Kategorie.KULTUR, 17, 22),
     Idee("In eine Bar", "Der Abend ist noch jung", Kategorie.BAR, 18, 3),
-    Idee("Bowling, Spiele, Sauna", "Drinnen etwas unternehmen", Kategorie.SPASS, 14, 22),
+    Idee("Bowling und Spiele", "Drinnen etwas unternehmen", Kategorie.SPASS, 14, 22),
     Idee("Später Imbiss", "Hunger nach Küchenschluss", Kategorie.IMBISS, 22, 4),
     Idee("Schnell zum Späti", "Getränk oder Snack auf die Hand", Kategorie.SPAETI, 19, 6),
 )

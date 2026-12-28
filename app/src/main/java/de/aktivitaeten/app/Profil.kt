@@ -1,9 +1,17 @@
 package de.aktivitaeten.app
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Rect
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,7 +57,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.io.File
+import java.io.IOException
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** Nur auf diesem Handy. Kein Konto. */
@@ -58,15 +70,41 @@ private val FARBEN = mapOf(
     "Gelb" to 0xFFFFC400, "Hellblau" to 0xFF5CC8F5, "Hellgrün" to 0xFFA8D86B, "Orange" to 0xFFFF7A1A, "Rot" to 0xFFD0301A, "Blau" to 0xFF1743D1,
 )
 
-class Profilspeicher(context: Context) {
+class Profilspeicher(private val context: Context) {
+    private val bild = File(context.filesDir, "profilbild.jpg")
+
     private val ablage = context.getSharedPreferences("profil", Context.MODE_PRIVATE)
     fun lesen() = Profil().let { Profil(ablage.getString("name", null) ?: it.name, ablage.getLong("farbe", it.farbe)) }
     fun schreiben(p: Profil) = ablage.edit { putString("name", p.name); putLong("farbe", p.farbe) }
+    fun bildLesen(): Bitmap? = BitmapFactory.decodeFile(bild.path)
+    fun bildLoeschen() { bild.delete() }
+
+    /** Klein, quadratisch und neu gespeichert: So bleiben Aufnahmeort und andere Fotodaten draußen. */
+    fun bildSchreiben(quelle: Uri): Bitmap {
+        val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, quelle)) { d, info, _ ->
+            val (w, h) = info.size.run { width to height }
+            val mass = PROFILBILD / minOf(w, h).toFloat()
+            val breit = maxOf(PROFILBILD, (w * mass).roundToInt())
+            val hoch = maxOf(PROFILBILD, (h * mass).roundToInt())
+            d.setTargetSize(breit, hoch)
+            d.crop = Rect((breit - PROFILBILD) / 2, (hoch - PROFILBILD) / 2, (breit + PROFILBILD) / 2, (hoch + PROFILBILD) / 2)
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val neu = File(bild.path + ".neu")
+        val fertig = neu.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        if (!fertig || !neu.renameTo(bild)) throw IOException("Speichern fehlgeschlagen")
+        return b
+    }
 }
+
+/** Kantenlänge in Pixeln. */
+private const val PROFILBILD = 512
 
 @Composable
 fun ProfilSeite(modell: AppModell, a: Ansicht, orteZeigen: () -> Unit) {
     val p by modell.profil.collectAsStateWithLifecycle()
+    val bild by modell.profilbild.collectAsStateWithLifecycle()
+    var bildFehler by rememberSaveable { mutableStateOf(false) }
     var bearbeiten by rememberSaveable { mutableStateOf(false) }
     var meldung by rememberSaveable { mutableStateOf<String?>(null) }
     val lauf = rememberCoroutineScope()
@@ -82,6 +120,9 @@ fun ProfilSeite(modell: AppModell, a: Ansicht, orteZeigen: () -> Unit) {
             }
         }
     }
+    // Die Fotoauswahl von Android gibt nur das eine gewählte Bild frei, ohne Berechtigung für alle Fotos.
+    val waehlen = rememberLauncherForActivityResult(PickVisualMedia()) { quelle -> if (quelle != null) lauf.launch { bildFehler = !modell.profilbildSetzen(quelle) } }
+    val bildWaehlen = { waehlen.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -90,13 +131,23 @@ fun ProfilSeite(modell: AppModell, a: Ansicht, orteZeigen: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val grund = Color(p.farbe)
             val schrift = if (grund.luminance() > 0.3f) Color(Schild.JETZT.farbe) else Color.White
-            Box(Modifier.size(64.dp).background(grund, CircleShape), contentAlignment = Alignment.Center) {
-                if (p.name.isEmpty()) Icon(painterResource(R.drawable.ic_profil), null, Modifier.size(32.dp), tint = schrift)
+            Box(
+                Modifier.size(80.dp).clip(CircleShape).background(grund).clickable(onClickLabel = "Profilbild wählen", onClick = bildWaehlen),
+                contentAlignment = Alignment.Center,
+            ) {
+                val foto = bild
+                if (foto != null) Image(foto.asImageBitmap(), "Profilbild", Modifier.fillMaxSize())
+                else if (p.name.isEmpty()) Icon(painterResource(R.drawable.ic_profil), null, Modifier.size(40.dp), tint = schrift)
                 else Text(p.name.take(1).uppercase(), color = schrift, style = MaterialTheme.typography.headlineLarge)
             }
             Text(p.name.ifEmpty { "Noch kein Name" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Knopf("Bearbeiten") { bearbeiten = true }
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Knopf("Name und Farbe") { bearbeiten = true }
+            Knopf(if (bild == null) "Bild hinzufügen" else "Bild ändern", klick = bildWaehlen)
+            if (bild != null) Knopf("Bild entfernen", klick = modell::profilbildLoeschen)
+        }
+        if (bildFehler) Text("Das Bild lässt sich nicht öffnen. Versuch ein anderes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 
         Text("Meine Orte", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
         val anzahl = a.gemerkt.size

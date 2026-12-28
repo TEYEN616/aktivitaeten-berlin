@@ -77,7 +77,8 @@ private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: L
 
 /** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu Passendes aus den erkundeten Orten. */
 fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> {
-    val passend = IDEEN.filter { it.passt(jetzt) }
+    // Parks sind am Rad nicht gewünscht.
+    val passend = IDEEN.filter { it.passt(jetzt) && it.kategorie != Kategorie.NATUR }
     val arten = passend.map { it.kategorie }
     val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
@@ -86,15 +87,17 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
 
-/** Alle Arten, für die es gerade etwas gibt. Der Rest steht nicht zur Wahl. Natur und Baden nur bei Tageslicht. */
-fun radArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
+/** Alle Arten, für die es gerade etwas gibt, je mit den besten Orten zuerst. Natur und Baden nur bei Tageslicht. */
+fun artenJetzt(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
     schilder(jetzt.monthValue).filter { it != Schild.JETZT && it != Schild.GEMERKT }.map { s ->
         Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { o ->
             o.kategorie in s.kategorien && (o.kategorie !in DRAUSSEN || IDEEN.any { it.kategorie == o.kategorie && it.passt(jetzt) })
         }.take(8))
     }.filter { it.orte.isNotEmpty() }
 
-private val GEHEIM = Color(0xFF3D64E6)
+/** Zufällig eine andere Art als [bisher], solange es mehrere gibt. */
+fun andereArt(arten: List<Radfeld>, bisher: Schild?, zufall: Random = Random): Schild? =
+    arten.map { it.schild }.let { alle -> (alle - setOfNotNull(bisher)).ifEmpty { alle } }.randomOrNull(zufall)
 
 /** Nachts passt wenig: Dann kommen die Felder mehrfach vor, damit es ein Rad bleibt. */
 fun radFuellen(felder: List<Radfeld>): List<Radfeld> =
@@ -116,7 +119,8 @@ val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     // Hat eine gewählte Art inzwischen zu, fällt sie heraus.
-    val rad = a.radArten.filter { it.schild in gewaehlt }.ifEmpty { a.rad }
+    val zurWahl = a.artenJetzt.filter { it.schild != Schild.NATUR } + a.rad.filter { it.schild == Schild.GEMERKT }
+    val rad = zurWahl.filter { it.schild in gewaehlt }.ifEmpty { a.rad }.ifEmpty { zurWahl }
     var felder by remember { mutableStateOf(radFuellen(rad)) }
     var dreht by remember { mutableStateOf(false) }
     var ergebnis by remember { mutableStateOf<Treffer?>(null) }
@@ -181,18 +185,17 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
             if (fund != null) Knopf("Loslaufen", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
             if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
         }
-        if (a.radArten.isNotEmpty()) {
+        if (zurWahl.isNotEmpty()) {
             Text("Was soll aufs Rad?", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
-            Artenzeile(a.radArten.map { it.schild }, { it in gewaehlt }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp)) { s ->
+            Artenzeile(zurWahl.map { it.schild }, { it in gewaehlt }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp)) { s ->
                 if (!dreht) { gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s; ergebnis = null }
             }
         }
     }
 }
 
-/** [geheim]: Fragezeichen statt Arten, damit das Rad nichts verrät. */
 @Composable
-fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, drehen: (Boolean) -> Unit, modifier: Modifier, geheim: Boolean = false) {
+fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, drehen: (Boolean) -> Unit, modifier: Modifier) {
     val rand = LocalSchildfarbe.current
     val zeiger = LocalContentColor.current
     val bilder = Schild.entries.associateWith { painterResource(it.bild) }
@@ -201,7 +204,7 @@ fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, dre
     val gesperrt by rememberUpdatedState(dreht)
     val start by rememberUpdatedState(drehen)
     var gezogen by remember { mutableFloatStateOf(0f) }
-    val beschreibung = if (geheim) "Glücksrad mit geheimen Zielen" else "Glücksrad mit " + felder.map { it.titel }.distinct().joinToString(", ")
+    val beschreibung = "Glücksrad mit " + felder.map { it.titel }.distinct().joinToString(", ")
     Canvas(
         modifier.semantics { contentDescription = beschreibung }.pointerInput(Unit) { detectTapGestures { start(true) } }.pointerInput(Unit) {
             detectDragGestures(
@@ -223,18 +226,13 @@ fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, dre
         val g = 34.dp.toPx()
         fun schriftart(groesse: Float) = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = groesse.dp.toSp())
         // Alle Namen gleich groß, so dass auch der längste in sein Feld passt. Wird das unleserlich, reichen die Symbole.
-        val laengster = if (geheim) 1 else felder.maxOf { messer.measure(it.schild.titel, schriftart(17f)).size.width }
+        val laengster = felder.maxOf { messer.measure(it.schild.titel, schriftart(17f)).size.width }
         val platz = if (felder.size < 4) Float.MAX_VALUE else 2 * tan(PI / felder.size).toFloat() * (oben - g - 22.dp.toPx())
         val groesse = 17f * (platz / laengster).coerceAtMost(1f)
         felder.forEachIndexed { i, f ->
             rotate(winkel.value + i * bogen) {
-                drawArc(if (geheim && i % 2 == 1) GEHEIM else Color(f.schild.farbe), -90f - bogen / 2, bogen, true, ecke, Size(2 * r, 2 * r))
+                drawArc(Color(f.schild.farbe), -90f - bogen / 2, bogen, true, ecke, Size(2 * r, 2 * r))
                 val schrift = Color(f.schild.schrift)
-                if (geheim) {
-                    val t = messer.measure("?", TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 44.dp.toSp()))
-                    drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - r * 0.8f))
-                    return@rotate
-                }
                 translate(center.x - g / 2, center.y - oben) {
                     with(bilder.getValue(f.schild)) { draw(Size(g, g), colorFilter = ColorFilter.tint(schrift)) }
                 }

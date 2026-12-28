@@ -435,14 +435,14 @@ class LogikTest {
         assertEquals(6, radFuellen(eins).size)
         assertTrue(radFuellen(emptyList()).isEmpty())
         // Selbst gewählte Arten gehen auch mittags, nur Geschlossenes und Namenloses bleibt draußen.
-        assertEquals(listOf(Schild.BAR, Schild.EIS), radArten(orte, emptySet(), mitte, zeit("2027-01-13T12:00")).map { it.schild })
+        assertEquals(listOf(Schild.BAR, Schild.EIS), artenJetzt(orte, emptySet(), mitte, zeit("2027-01-13T12:00")).map { it.schild })
     }
 
     @Test fun nichtsVorschlagenWasZuHat() {
         val cafe = ort("cafe", Kategorie.CAFE, 52.521, 13.405, "Mo-Su 09:00-18:00")
         val spaetes = ort("spaetes", Kategorie.CAFE, 52.55, 13.405, "Mo-Su 09:00-23:00")
         val unbekannt = ort("unbekannt", Kategorie.CAFE, 52.5201, 13.405)
-        fun arten(s: String, vararg o: Ort) = radArten(o.toList(), emptySet(), mitte, zeit(s)).flatMap { f -> f.orte.map { it.ort.id } }
+        fun arten(s: String, vararg o: Ort) = artenJetzt(o.toList(), emptySet(), mitte, zeit(s)).flatMap { f -> f.orte.map { it.ort.id } }
         assertEquals(listOf("cafe"), arten("2027-01-13T15:00", cafe, unbekannt))
         assertEquals(listOf("unbekannt"), arten("2027-01-13T15:00", unbekannt))
         // Abends verschwindet "Café", außer ein Café hat wirklich noch offen.
@@ -490,14 +490,23 @@ class LogikTest {
         val da = sichtbar(fremd + frei, listOf(meins, weit))
         assertEquals(listOf(meins.copy(zeiten = "24/7"), weit) + frei, da)
         val jetzt = zeit("2027-01-13T14:00")
-        assertEquals(listOf(Schild.BAR, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), radArten(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
+        assertEquals(listOf(Schild.BAR, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
         // Das Café ist 11 km weg: auf der Karte ja, als Vorschlag nein.
         assertTrue("weit" in filtern(da, mitte, Filter(Schild.CAFE), jetzt).map { it.ort.id })
         assertTrue(passtJetzt(da, mitte, jetzt).none { it.second.id == "weit" })
         assertTrue(radfelder(da, setOf("weit"), mitte, jetzt).none { f -> f.orte.any { it.ort.id == "weit" } })
         assertTrue(passtJetzt(listOf(weit), mitte, jetzt).isEmpty())
-        // Nachts kein dunkler Park am Rad.
-        assertFalse(Schild.NATUR in radArten(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
+        // Parks sind am Rad nicht gewünscht, auf der Karte schon.
+        assertFalse(Schild.NATUR in radfelder(da, emptySet(), mitte, jetzt).map { it.schild })
+        // „Alle“ wechselt jedes Mal die Art, bleibt aber bei der einzigen, die es gibt.
+        val arten = artenJetzt(da, emptySet(), mitte, jetzt)
+        var art: Schild? = null
+        val gezogen = (1..60).map { val neu = andereArt(arten, art, kotlin.random.Random(it)); assertTrue(neu != art); art = neu; neu }
+        assertEquals(arten.map { it.schild }.toSet(), gezogen.toSet())
+        assertEquals(arten[0].schild, andereArt(arten.take(1), arten[0].schild))
+        assertNull(andereArt(emptyList(), Schild.BAR))
+        // Nachts kein Vorschlag für einen dunklen Park.
+        assertFalse(Schild.NATUR in artenJetzt(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
     }
 
     @Test fun sicherungErgaenztNur() {

@@ -50,10 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlin.random.Random
 import kotlinx.coroutines.launch
 
-/** Zufallstour oder Kiez-Tour: auswählen, drehen, dem Pfeil nachlaufen, an jeder Station eine Karte aufdecken. */
+/** Zufallstour oder Kiez-Tour: auswählen, starten, dem Pfeil nachlaufen, an jeder Station eine Karte aufdecken. */
 @Composable
 fun TourSeite(modell: AppModell, a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit) {
     val tour by modell.tour.collectAsStateWithLifecycle()
@@ -75,79 +74,64 @@ fun TourSeite(modell: AppModell, a: Ansicht, erlaubt: Boolean, erlauben: () -> U
     }
 }
 
-private val GEHEIMRAD = List(8) { Radfeld("?", Schild.HEUTE, emptyList()) }
-
 @Composable
 private fun ColumnScope.Auswahl(modell: AppModell, a: Ansicht) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     var km by rememberSaveable { mutableIntStateOf(4) }
-    var imKiez by rememberSaveable { mutableStateOf(false) }
     var thema by rememberSaveable { mutableStateOf<Thema?>(null) }
     val kiez by modell.kiez.collectAsStateWithLifecycle()
-    var dreht by remember { mutableStateOf(false) }
+    var plant by remember { mutableStateOf(false) }
     var nichts by remember { mutableStateOf(false) }
-    val winkel = remember { Animatable(0f) }
     val lauf = rememberCoroutineScope()
-
-    val drehen = { rechtsherum: Boolean ->
-        if (!dreht) {
-            dreht = true
-            nichts = false
-            lauf.launch {
-                val wahl = a.tourArten.filter { it in gewaehlt }.ifEmpty { a.tourArten }.toSet()
-                val neu = if (imKiez) modell.kiezTourPlanen(thema) else modell.tourPlanen(wahl, km)
-                if (neu == null) {
-                    nichts = true
-                } else {
-                    winkel.animateTo(radZiel(winkel.value, Random.nextInt(8), 8, Random.nextFloat() * 0.7f - 0.35f, rechtsherum), tween(3500, easing = AUSROLLEN))
-                    modell.tourSetzen(neu)
-                }
-                dreht = false
-            }
+    fun starten(planen: suspend () -> Tour?) {
+        if (plant) return
+        plant = true
+        nichts = false
+        lauf.launch {
+            val neu = planen()
+            if (neu == null) nichts = true else modell.tourSetzen(neu)
+            plant = false
         }
     }
 
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Knopf("Zufallstour", gewaehlt = !imKiez) { if (!dreht) { imKiez = false; nichts = false } }
-            Knopf("Kiez-Tour", gewaehlt = imKiez) { if (!dreht) { imKiez = true; nichts = false } }
-        }
-        val k = kiez
-        if (imKiez && k != null) {
-            Text(k.name, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineMedium)
-            val weg = a.hier?.let(k::entfernung) ?: 0.0
-            Text(
-                if (weg > 1500) "${entfernungText(weg)} von dir. Fahr am besten erst hin." else "Geschichten aus dem Kiez, 1 bis 3 km.",
-                Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.titleLarge,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf(null) + Thema.entries).forEach { x -> Knopf(x?.titel ?: "Alles", gewaehlt = thema == x) { if (!dreht) thema = x } }
-            }
-        } else {
-            Text("Worauf hast du Lust? Ohne Auswahl ist alles dabei.", Modifier.padding(top = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                a.tourArten.forEach { s ->
-                    Knopf(s.titel, s.bild, gewaehlt = s in gewaehlt) { if (!dreht) gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s }
-                }
-            }
-            Text("Wie weit zu Fuß?", Modifier.padding(top = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(2, 4, 6).forEach { n -> Knopf("$n km", gewaehlt = km == n) { if (!dreht) km = n } }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("In deiner Nähe", style = MaterialTheme.typography.headlineMedium)
+        Text("$STATIONEN geheime Stationen. Du siehst immer nur den nächsten Schritt.")
+        if (a.tourArten.isNotEmpty()) Text("Worauf hast du Lust? Ohne Auswahl ist alles dabei.", style = MaterialTheme.typography.titleLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            a.tourArten.forEach { s ->
+                Knopf(s.titel, s.bild, gewaehlt = s in gewaehlt) { gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s }
             }
         }
-        Rad(GEHEIMRAD, winkel, dreht, drehen, Modifier.fillMaxWidth().height(290.dp).padding(top = 12.dp), geheim = true)
-    }
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            when {
-                nichts && imKiez -> "Die Kiez-Tour lässt sich gerade nicht laden."
-                nichts -> "Hier finde ich gerade keine 3 Stationen. Nimm mehr Arten, eine längere Strecke oder trag eigene Orte in der Nähe ein."
-                dreht -> "Mal sehen …"
-                else -> "${if (imKiez) minOf(KIEZ_STATIONEN, kiez?.stationen(thema)?.size ?: 0) else STATIONEN} geheime Stationen. Du siehst immer nur den nächsten Schritt."
-            },
+        Text("Wie weit zu Fuß?", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(2, 4, 6).forEach { n -> Knopf("$n km", gewaehlt = km == n) { km = n } }
+        }
+        Knopf("Tour starten", R.drawable.ic_tour, gewaehlt = null, voll = true, modifier = Modifier.fillMaxWidth()) {
+            starten { modell.tourPlanen(a.tourArten.filter { it in gewaehlt }.ifEmpty { a.tourArten }.toSet(), km) }
+        }
+        if (nichts) Text(
+            "Hier finde ich gerade keine 3 Stationen. Nimm mehr Arten, eine längere Strecke oder trag eigene Orte in der Nähe ein.",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        Knopf("Drehen", R.drawable.ic_rad, gewaehlt = null, voll = true) { drehen(true) }
+
+        val k = kiez ?: return@Column
+        Text("Fertige Touren", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.headlineMedium)
+        val farbe = Color(Schild.KULTUR.farbe)
+        CompositionLocalProvider(LocalSchildfarbe provides farbe) {
+            Flaeche(farbe, Color(Schild.KULTUR.schrift), Modifier.clip(KARTE)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(k.name, style = MaterialTheme.typography.headlineSmall)
+                    val weg = a.hier?.let(k::entfernung) ?: 0.0
+                    val stationen = minOf(KIEZ_STATIONEN, k.stationen(thema).size)
+                    Text("$stationen Stationen mit Geschichten aus dem Kiez, 1 bis 3 km." + if (weg > 1500) " ${entfernungText(weg)} von dir, fahr am besten erst hin." else "")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf(null) + Thema.entries).forEach { x -> Knopf(x?.titel ?: "Alles", gewaehlt = thema == x) { thema = x } }
+                    }
+                    Knopf("Diese Tour starten", gewaehlt = null, voll = true, modifier = Modifier.fillMaxWidth()) { starten { modell.kiezTourPlanen(thema) } }
+                }
+            }
+        }
     }
 }
 
@@ -177,7 +161,7 @@ private fun ColumnScope.Unterwegs(modell: AppModell, t: Tour, hier: Punkt) {
     ) {
         // Für ungenaues GPS und große Parks. Weit weg würde der Knopf nur das Geheimnis verraten.
         if (weg < 300 + (standort?.accuracy ?: 0f)) Knopf("Ich bin da", gewaehlt = null, voll = true, klick = modell::aufdecken)
-        if (!t.neuGedreht && !t.imKiez) Knopf("Neu drehen", R.drawable.ic_rad) { keinAnderes = !modell.neuDrehen() }
+        if (!t.neuGedreht && !t.imKiez) Knopf("Andere Station") { keinAnderes = !modell.stationTauschen() }
         Knopf("Beenden") { beenden = true }
     }
     if (beenden) AlertDialog(
