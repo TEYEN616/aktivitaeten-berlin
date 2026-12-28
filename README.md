@@ -13,7 +13,7 @@
 
 <br><br>
 
-<img src="docs/kopf.png" width="100%" alt="Drei Bildschirme der App mit Demo-Daten: Späti, Essen und Bar, jeweils mit Pfeil und Entfernung">
+<img src="docs/kopf.png" width="100%" alt="Drei nachgezeichnete Bildschirme der App mit erfundenen Orten: Startseite mit Vorschlag, Kompass mit Abbiegepfeil und Glücksrad">
 
 </div>
 
