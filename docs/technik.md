@@ -34,7 +34,8 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 ## Startseite
 
 Der große Vorschlag ist die erste passende Idee aus „Passt jetzt“ mit Ort. Gibt es keine, ist es der nächste sicher offene Ort,
-bei laufender Tour die aktuelle Station. Die Zurück-Geste führt von jeder Seite hierher.
+bei laufender Tour die aktuelle Station. Die Zurück-Geste führt von jeder Seite hierher,
+aus den Ort-Details zuerst auf die Seite darunter.
 
 ## Wegführung
 
@@ -54,7 +55,7 @@ wenn man sich mehr als 2 km von der Mitte entfernt und eine Führung offen ist.
 
 Gespeicherte Orte gelten als erkundet und gut, egal von wem der Tipp kam. Sie sind empfehlenswerter als unbekannte:
 Beim Kompass und bei „Passt jetzt“ dürfen sie bis zu 1 km weiter weg sein, Glücksrad und Zufallstour nehmen sie bei jedem
-zweiten Los zuerst. Geschlossenes bleibt außen vor, die Liste ist weiter nach Entfernung sortiert.
+zweiten Los zuerst. Geschlossenes bleibt außen vor.
 Teilen mit anderen gibt es nicht.
 
 ## Zufallstour
