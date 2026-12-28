@@ -20,6 +20,7 @@ Ein Pfeil, immer nur der nächste Schritt, keine Kosten. Eislaufen und Baden ers
 
 <table>
 <tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Wohin jetzt?</b><br>Beim Öffnen ein Vorschlag, der zu Uhrzeit und Jahreszeit passt. Einmal tippen und loslaufen.</td></tr>
+<tr><td><img src="docs/bilder/offen.svg" width="56" alt=""></td><td><b>Nur Offenes</b><br>Die App schlägt nichts vor, was gerade geschlossen hat. Orte mit unbekannten Zeiten kommen zuletzt. Späti, Essen, Café und Bar stehen nur zur Wahl, wenn es im Umkreis von 5 km etwas Passendes gibt.</td></tr>
 <tr><td><img src="docs/bilder/weg.svg" width="56" alt=""></td><td><b>Wegführung</b><br>„300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass.</td></tr>
 <tr><td><img src="docs/bilder/heute.svg" width="56" alt=""></td><td><b>Heute los</b><br>Veranstaltungen in Berlin.</td></tr>
 <tr><td><img src="docs/bilder/rad.svg" width="56" alt=""></td><td><b>Glücksrad</b><br>Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast.</td></tr>
