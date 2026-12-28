@@ -72,6 +72,8 @@ data class Ort(
     val draussen: Boolean = false,
     /** Nur bei den Stationen einer Kiez-Tour gesetzt. */
     val kiez: Kiezinfo? = null,
+    /** Eigene Notiz zu einem gespeicherten Ort. */
+    val notiz: String? = null,
 ) {
     val art get() = if (kiez != null) "Kiez-Tour" else kategorie.titel
 

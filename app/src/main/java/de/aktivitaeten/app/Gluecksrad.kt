@@ -4,25 +4,18 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,9 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -52,7 +43,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -63,10 +53,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.tan
 import kotlin.random.Random
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -76,10 +68,10 @@ import kotlinx.coroutines.launch
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
 /** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. */
-private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, weit: Double = STADTWEIT, passt: (Ort) -> Boolean) = orte
+private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, passt: (Ort) -> Boolean) = orte
     .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
     .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-    .filter { it.entfernung < weit }
+    .filter { it.nahGenug() }
     .sortedWith(vorrang(jetzt, gemerkt))
     .let { alle -> alle.filter { it.ort.sicherOffen(jetzt) }.ifEmpty { alle } }
 
@@ -94,15 +86,19 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
 
-/** Die Hauptarten, für die es gerade in der Nähe etwas gibt. Der Rest steht nicht zur Wahl. */
+/** Alle Arten, für die es gerade etwas gibt. Der Rest steht nicht zur Wahl. Natur und Baden nur bei Tageslicht. */
 fun radArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
-    HAUPTARTEN.map { s -> Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt, NAH) { it.kategorie in s.kategorien }.take(8)) }.filter { it.orte.isNotEmpty() }
+    schilder(jetzt.monthValue).filter { it != Schild.JETZT && it != Schild.GEMERKT }.map { s ->
+        Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { o ->
+            o.kategorie in s.kategorien && (o.kategorie !in DRAUSSEN || IDEEN.any { it.kategorie == o.kategorie && it.passt(jetzt) })
+        }.take(8))
+    }.filter { it.orte.isNotEmpty() }
 
 private val GEHEIM = Color(0xFF3D64E6)
 
 /** Nachts passt wenig: Dann kommen die Felder mehrfach vor, damit es ein Rad bleibt. */
 fun radFuellen(felder: List<Radfeld>): List<Radfeld> =
-    if (felder.isEmpty()) felder else List((6 + felder.size - 1) / felder.size) { felder }.flatten()
+    if (felder.isEmpty() || felder.size > 3) felder else List((6 + felder.size - 1) / felder.size) { felder }.flatten()
 
 /** Feld unter dem Zeiger oben. Feld 0 steht bei Winkel 0 mittig oben, die übrigen folgen im Uhrzeigersinn. */
 fun radFeld(winkel: Float, anzahl: Int): Int = (-winkel / (360f / anzahl)).roundToInt().mod(anzahl)
@@ -117,7 +113,7 @@ fun radZiel(winkel: Float, feld: Int, anzahl: Int, versatz: Float, rechtsherum: 
 val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 
 @Composable
-fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, zurueck: () -> Unit, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
+fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     // Hat eine gewählte Art inzwischen zu, fällt sie heraus.
     val rad = a.radArten.filter { it.schild in gewaehlt }.ifEmpty { a.rad }
@@ -156,11 +152,8 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
         if (!gestartet && rad.isNotEmpty()) { gestartet = true; drehen(true) }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Glücksrad", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
-            Knopf("Kompass", R.drawable.ic_kompass, klick = zurueck)
-        }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Text("Glücksrad", Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), style = MaterialTheme.typography.headlineLarge)
         if (a.hier == null) return@Column StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
         if (felder.isEmpty()) {
             Text("Gerade ist nichts Passendes geladen. Schau später noch einmal vorbei.", Modifier.padding(20.dp), style = MaterialTheme.typography.headlineSmall)
@@ -185,27 +178,13 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
             }
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fund != null) Knopf("Weg dorthin", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
+            if (fund != null) Knopf("Loslaufen", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
             if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
         }
-        if (a.radArten.isNotEmpty()) Lustauswahl(a.radArten.map { it.schild }, gewaehlt) { if (!dreht) { gewaehlt = it; ergebnis = null } }
-    }
-}
-
-/** Was ins Glücksrad kommt, mit denselben Symbolen wie am Kompass. */
-@Composable
-private fun Lustauswahl(arten: List<Schild>, gewaehlt: List<Schild>, waehlen: (List<Schild>) -> Unit) {
-    val schrift = LocalContentColor.current
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Worauf hast du Lust?", style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            arten.forEach { s ->
-                val an = s in gewaehlt
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent).border(1.5.dp, schrift, CircleShape)
-                        .toggleable(an, role = Role.Switch) { waehlen(if (an) gewaehlt - s else gewaehlt + s) },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(painterResource(s.bild), s.titel, Modifier.size(26.dp), tint = if (an) LocalSchildfarbe.current else schrift) }
+        if (a.radArten.isNotEmpty()) {
+            Text("Was soll aufs Rad?", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+            Artenzeile(a.radArten.map { it.schild }, { it in gewaehlt }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp)) { s ->
+                if (!dreht) { gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s; ergebnis = null }
             }
         }
     }
@@ -240,6 +219,13 @@ fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, dre
         val r = size.minDimension / 2 - 10.dp.toPx()
         val bogen = 360f / felder.size
         val ecke = Offset(center.x - r, center.y - r)
+        val oben = r * 0.86f
+        val g = 34.dp.toPx()
+        fun schriftart(groesse: Float) = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = groesse.dp.toSp())
+        // Alle Namen gleich groß, so dass auch der längste in sein Feld passt. Wird das unleserlich, reichen die Symbole.
+        val laengster = if (geheim) 1 else felder.maxOf { messer.measure(it.schild.titel, schriftart(17f)).size.width }
+        val platz = if (felder.size < 4) Float.MAX_VALUE else 2 * tan(PI / felder.size).toFloat() * (oben - g - 22.dp.toPx())
+        val groesse = 17f * (platz / laengster).coerceAtMost(1f)
         felder.forEachIndexed { i, f ->
             rotate(winkel.value + i * bogen) {
                 drawArc(if (geheim && i % 2 == 1) GEHEIM else Color(f.schild.farbe), -90f - bogen / 2, bogen, true, ecke, Size(2 * r, 2 * r))
@@ -249,12 +235,12 @@ fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, dre
                     drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - r * 0.8f))
                     return@rotate
                 }
-                val g = 34.dp.toPx()
-                translate(center.x - g / 2, center.y - r * 0.8f) {
+                translate(center.x - g / 2, center.y - oben) {
                     with(bilder.getValue(f.schild)) { draw(Size(g, g), colorFilter = ColorFilter.tint(schrift)) }
                 }
-                val t = messer.measure(f.schild.titel, TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 17.dp.toSp()))
-                drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - r * 0.8f + g + 2.dp.toPx()))
+                if (groesse < 11f) return@rotate
+                val t = messer.measure(f.schild.titel, schriftart(groesse))
+                drawText(t, schrift, Offset(center.x - t.size.width / 2f, center.y - oben + g + 2.dp.toPx()))
             }
         }
         // Trennlinien zuletzt, sonst übermalt sie das nächste Feld.

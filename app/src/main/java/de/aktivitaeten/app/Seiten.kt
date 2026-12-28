@@ -9,10 +9,8 @@ import android.hardware.SensorManager
 import android.location.Location
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +27,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -62,39 +61,27 @@ import kotlin.math.sin
 
 /** Kompass: ein Schild mit einem Pfeil. Farbe = Art des Ortes. */
 @Composable
-fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, oeffne: (Seite) -> Unit) {
-    val tour by modell.tour.collectAsStateWithLifecycle()
+fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit) {
     val ziel = a.ziel
     var wegOffen by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // Sonst spränge das Ziel um, sobald man unterwegs einem anderen Ort näher kommt.
+    LaunchedEffect(ziel?.ort?.id, a.gewaehlt) { if (ziel != null && !a.gewaehlt) modell.zielFesthalten(ziel.ort) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                when {
-                    a.idee != null -> a.idee.titel
-                    a.farbschild == Schild.HEUTE && ziel != null && ziel.ort.status(a.jetzt) != Status.OFFEN -> "Demnächst"
-                    else -> a.farbschild.titel
-                },
+                if (a.farbschild == Schild.HEUTE && ziel != null && ziel.ort.status(a.jetzt) != Status.OFFEN) "Demnächst" else a.farbschild.titel,
                 Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Knopf("Karte", R.drawable.ic_karte) { oeffne(Seite.KARTE) }
+            Knopf("Zur Karte", R.drawable.ic_karte, zurKarte)
         }
         when {
             a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
             ziel == null -> Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
-                Text(leerText(a.filter.schild, laden, a.gemerkt.isNotEmpty()), style = MaterialTheme.typography.headlineSmall)
+                Text(leerText(a.filter.schild, laden), style = MaterialTheme.typography.headlineSmall)
             }
             else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
         }
-        if (a.hier != null) FlowRow(
-            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Knopf("Glücksrad", R.drawable.ic_rad) { oeffne(Seite.RAD) }
-            if (ziel != null) Knopf(if (a.idee != null) "Andere Idee" else "Anderer Ort", klick = modell::naechstesZiel)
-            // Ausgefüllt, solange eine Tour läuft.
-            Knopf("Tour", gewaehlt = null, voll = tour != null) { oeffne(Seite.TOUR) }
-        }
-        SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
+        if (ziel != null) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { Knopf("Andere Idee", klick = modell::naechstesZiel) }
     }
     if (wegOffen && ziel != null) AufDemWeg(a, ziel, { wegOffen = false }) { wegOffen = false; modell.detail.value = it }
 }
@@ -236,27 +223,13 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
     }
 }
 
-fun leerText(schild: Schild, laden: Ladestand, erkundet: Boolean) = when {
-    schild == Schild.GEMERKT && !erkundet -> "Noch nichts erkundet. Öffne einen Ort, der gut war, und tippe auf „Speichern“."
-    schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
-    schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe auf der Karte oben rechts auf den Kreispfeil."
+fun leerText(schild: Schild, laden: Ladestand) = when {
     laden.laedt -> "Orte werden geladen …"
-    laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe auf der Karte oben rechts auf den Kreispfeil."
-    else -> "Davon hat gerade nichts offen. Wähle unten etwas anderes oder schau auf der Karte nach."
-}
-
-/** Bedient wird unten, oben bleibt die Karte frei. */
-@Composable
-fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, zumKompass: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Karte(modell, a, laden, Modifier.weight(1f).fillMaxWidth())
-        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Knopf("Kompass", R.drawable.ic_kompass, zumKompass)
-            Knopf("Offen", gewaehlt = a.filter.nurOffen, klick = modell::nurOffeneUmschalten)
-        }
-        DatenZeile(laden)
-        SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding(), aufKarte = true)
-    }
+    schild in HAUPTARTEN || schild == Schild.GEMERKT -> "Keiner deiner Orte dafür liegt näher als 5 km und hat gerade offen. Auf der Karte siehst du sie trotzdem."
+    schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
+    schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe oben rechts auf den Kreispfeil."
+    laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe oben rechts auf den Kreispfeil."
+    else -> "Davon hat gerade nichts offen."
 }
 
 data class Kompass(val grad: Float = 0f, val vorhanden: Boolean = true, val ungenau: Boolean = false)

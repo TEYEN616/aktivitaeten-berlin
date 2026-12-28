@@ -9,6 +9,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
+import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
-/** [index]: der wievielte nächste Ort. [ort]: fest gewähltes Ziel. */
+/** [index]: der wievielte Vorschlag. [ort]: festes Ziel, auch wenn unterwegs etwas anderes näher kommt. */
 data class Zielwahl(val index: Int = 0, val ort: Ort? = null)
 
 data class Ansicht(
@@ -44,16 +45,18 @@ data class Ansicht(
     val ziel: Treffer? = null,
     val aufDemWeg: List<Treffer> = emptyList(),
     val gemerkt: Set<String> = emptySet(),
-    /** Beim Schild "Passt jetzt": die Idee zum gezeigten Ziel. */
+    /** Ohne Auswahl auf der Karte: die Idee zum gezeigten Ziel. */
     val idee: Idee? = null,
-    /** Ziel von Hand oder vom Glücksrad gewählt: Dann zählt seine Art, nicht das Schild in der Leiste. */
+    /** Festes Ziel: Dann zählt seine Art, nicht die Auswahl auf der Karte. */
     val gewaehlt: Boolean = false,
     val rad: List<Radfeld> = emptyList(),
     /** Für die Auswahl am Glücksrad: je Art ein Feld. */
     val radArten: List<Radfeld> = emptyList(),
     val tourArten: List<Schild> = emptyList(),
-    /** Der Vorschlag der Startseite. Ohne Idee ist es der nächste offene Ort. */
-    val tipp: Pair<Idee?, Treffer>? = null,
+    /** Zur Auswahl auf der Karte: Arten, bei denen gerade etwas offen hat, egal wie weit weg. */
+    val kartenArten: List<Schild> = emptyList(),
+    /** Geladen, aber noch kein eigener Ort: Dann hilft die Karte beim ersten Eintrag. */
+    val ohneEigene: Boolean = false,
 ) {
     /** Farbe des Bildschirms. */
     val farbschild get() = when {
@@ -98,6 +101,10 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     val tour = MutableStateFlow<Tour?>(null)
     val kiez = MutableStateFlow<Kiez?>(null)
     val detail = MutableStateFlow<Ort?>(null)
+    /** Offen, solange ein Ort eingetragen oder geändert wird. */
+    val neu = MutableStateFlow<Entwurf?>(null)
+    private val profilspeicher = Profilspeicher(app)
+    val profil = MutableStateFlow(profilspeicher.lesen())
     val erlaubt = MutableStateFlow(darfOrten())
 
     /** Kamera der Karte, damit sie beim Wechsel der Reiter bleibt. */
@@ -263,8 +270,61 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         viewModelScope.launch(schreiber) { merkliste.schreiben(neu) }
     }
 
-    fun zielSetzen(o: Ort) { zielwahl.value = Zielwahl(ort = o) }
-    private fun alleOrte() = gemerkt.value.let { g -> orte.value.let { alle -> alle + g.filter { m -> alle.none { it.id == m.id } } } }
+    /** Neu speichern oder einen gespeicherten Ort ändern. */
+    fun hinzufuegen(o: Ort) {
+        if (!bereit) return
+        val neue = gemerkt.updateAndGet { alt -> if (alt.any { it.id == o.id }) alt.map { if (it.id == o.id) o else it } else alt + o }
+        viewModelScope.launch(schreiber) { merkliste.schreiben(neue) }
+    }
+
+    /** Sucht in allen geladenen Orten, auch in denen, die sonst nirgends erscheinen. */
+    suspend fun suchen(text: String): List<Ort> = withContext(Dispatchers.Default) {
+        val m = merker()
+        ortSuchen(eigene(orte.value, gemerkt.value) + orte.value.filter { it.id !in m }, text, punkt())
+    }
+
+    /** Fragt den Geocoder des Handys (Google) nur mit dem eingegebenen Text, nie mit dem Standort. */
+    suspend fun adressenSuchen(text: String): List<Ort>? = withContext(Dispatchers.IO) { adressen(getApplication(), text) }
+
+    fun profilSetzen(p: Profil) { profil.value = p; profilspeicher.schreiben(p) }
+
+    /** Schreibt alle eigenen Orte in die gewählte Datei und liest sie zur Kontrolle zurück. */
+    suspend fun sichern(ziel: Uri): Boolean = withContext(Dispatchers.IO) {
+        if (!bereit) return@withContext false
+        val inhalt = orteSchreiben(gemerkt.value)
+        val dateien = getApplication<Application>().contentResolver
+        try {
+            dateien.openOutputStream(ziel, "wt")?.use { it.write(inhalt.toByteArray()) }
+            dateien.openInputStream(ziel)?.use { it.reader().readText() } == inhalt
+        } catch (e: Exception) {
+            // Speicherorte wie Cloud-Ordner melden Fehler auf viele Arten.
+            Log.w("Sicherung", e)
+            false
+        }
+    }
+
+    /** Wie viele Orte dazugekommen sind. Null, wenn die Datei keine Sicherung ist. */
+    suspend fun wiederherstellen(quelle: Uri): Int? = withContext(Dispatchers.IO) {
+        if (!bereit) return@withContext null
+        val aus = try {
+            getApplication<Application>().contentResolver.openInputStream(quelle)?.use { orteLesen(it.reader().readText()) }
+                ?.takeIf { l -> l.all { it.punkt.lat in -90.0..90.0 && it.punkt.lon in -180.0..180.0 } }
+        } catch (e: Exception) {
+            Log.w("Sicherung", e)
+            null
+        } ?: return@withContext null
+        val vorher = gemerkt.value.size
+        val neue = gemerkt.updateAndGet { ergaenzen(it, aus) }
+        withContext(schreiber) { merkliste.schreiben(neue) }
+        neue.size - vorher
+    }
+
+    fun zielSetzen(o: Ort) { zielwahl.value = Zielwahl(-1, o) }
+
+    /** Der gezeigte Vorschlag bleibt das Ziel, bis man etwas anderes wählt. Ein festes Ziel geht vor. */
+    fun zielFesthalten(o: Ort) = zielwahl.update { if (it.ort == null) it.copy(ort = o) else it }
+    fun kompassBeenden() { zielwahl.value = Zielwahl() }
+    private fun alleOrte() = sichtbar(orte.value, gemerkt.value)
     private fun merker() = gemerkt.value.mapTo(HashSet()) { it.id }
     private fun punkt() = hier.value?.let { Punkt(it.latitude, it.longitude) }
 
@@ -296,37 +356,37 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     suspend fun ortEmpfehlungen(o: Ort): List<String> =
         withContext(Dispatchers.Default) { empfehlungen(o, alleOrte(), tour.value, LocalDateTime.now(), merker()) }
 
-    fun naechstesZiel() = zielwahl.update { Zielwahl(index = if (it.ort == null) it.index + 1 else 0) }
+    fun naechstesZiel() = zielwahl.update { Zielwahl(it.index + 1) }
 }
 
 private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: Filter, wahl: Zielwahl, jetzt: LocalDateTime): Ansicht {
     val merker = gemerkt.mapTo(HashSet()) { it.id }
     if (hier == null) return Ansicht(jetzt, null, filter, gemerkt = merker)
-    // Gemerktes bleibt da, auch wenn es außerhalb des geladenen Bereichs liegt.
-    val bekannt = alle.mapTo(HashSet()) { it.id }
-    val orte = alle.filter { it.kategorie != Kategorie.TISCHTENNIS } + gemerkt.filter { it.id !in bekannt }
+    val orte = sichtbar(alle, gemerkt).filter { it.kategorie != Kategorie.TISCHTENNIS }
     fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
     val treffer = filtern(orte, hier, filter, jetzt, merker)
     var idee: Idee? = null
     val ziel = if (wahl.ort != null) {
         treffer(wahl.ort)
     } else if (filter.schild == Schild.JETZT) {
-        val ideen = vorschlaege(orte, hier, jetzt, merker).filter { it.ort != null }
-        ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { idee = it.idee; treffer(it.ort!!) }
+        val ideen = passtJetzt(orte, hier, jetzt, merker)
+        ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { (i, o) -> idee = i; treffer(o) }
     } else {
         // "Nur offene" gehört zur Karte; hier hat Offenes ohnehin Vorrang.
         val gefiltert = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
-        val moeglich = gefiltert.filter { it.ort.lohntJetzt(jetzt) }
-            // Die Knöpfe der Startseite versprechen etwas in der Nähe.
-            .sortedWith(compareBy<Treffer> { filter.schild in HAUPTARTEN && it.entfernung > NAH }.then(vorrang(jetzt, merker)))
+        val moeglich = gefiltert.filter { it.ort.lohntJetzt(jetzt) && (it.ort.kategorie !in EIGENE_ARTEN || it.nahGenug()) }.sortedWith(vorrang(jetzt, merker))
             // Heute keine Veranstaltung mehr: die der nächsten Tage, als "Demnächst" beschriftet.
             .ifEmpty { gefiltert.filter { filter.schild == Schild.HEUTE && it.ort.status(jetzt) == Status.UNBEKANNT } }.take(20)
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
+    }
+    val offen = orte.filter { it.lohntJetzt(jetzt) }
+    val kartenArten = schilder(jetzt.monthValue).filter { s ->
+        s == Schild.JETZT || s == filter.schild || if (s == Schild.GEMERKT) gemerkt.isNotEmpty() else offen.any { it.kategorie in s.kategorien }
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(
         jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
         radfelder(orte, merker, hier, jetzt), radArten(orte, merker, hier, jetzt), tourArten(orte, merker, hier, jetzt),
-        starttipp(orte, hier, jetzt, merker)?.let { (i, o) -> i to treffer(o) },
+        kartenArten, alle.isNotEmpty() && gemerkt.isEmpty(),
     )
 }

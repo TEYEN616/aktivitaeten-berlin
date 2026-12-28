@@ -61,8 +61,22 @@ fun Kategorie.ueblich(jetzt: LocalDateTime) = when (this) {
 /** Einmal quer durch die Stadt. Weiter weg hilft es nicht, dass ein Ort offen ist. */
 const val STADTWEIT = 35_000.0
 
-/** Bis hierhin zählt ein Ort für die Knöpfe Späti, Essen, Café und Bar. */
+/** Bis hierhin werden Späti, Essen, Café und Bar vorgeschlagen. */
 const val NAH = 5_000.0
+
+val HAUPTARTEN = listOf(Schild.SPAETI, Schild.BAR, Schild.ESSEN, Schild.CAFE)
+
+/** Diese Arten zeigt die App nur, wenn man den Ort selbst gespeichert hat. */
+val EIGENE_ARTEN = HAUPTARTEN.flatMap { it.kategorien.toList() }.toSet()
+
+/** Was die App zeigt: eigene Orte immer, fremde nur bei Kultur, Natur, Aktivitäten und Veranstaltungen. */
+fun sichtbar(alle: List<Ort>, gemerkt: List<Ort>): List<Ort> {
+    val ids = gemerkt.mapTo(HashSet()) { it.id }
+    return eigene(alle, gemerkt) + alle.filter { it.id !in ids && it.kategorie !in EIGENE_ARTEN }
+}
+
+/** Nah genug zum Vorschlagen. Auf der Karte stehen weiter entfernte Orte trotzdem. */
+fun Treffer.nahGenug() = entfernung <= if (ort.kategorie in EIGENE_ARTEN) NAH else STADTWEIT
 
 /** Gespeicherte Orte sind erkundet und für gut befunden. So viel weiter dürfen sie weg sein als ein unbekannter Ort. */
 const val VORTEIL_ERKUNDET = 1000.0
@@ -84,14 +98,19 @@ fun <T> mischen(liste: List<T>, zufall: Random = Random, erkundet: (T) -> Boolea
 fun vorschlaege(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Vorschlag> =
     IDEEN.filter { it.passt(jetzt) }.map { idee ->
         val bester = orte.filter { it.kategorie == idee.kategorie && it.lohntJetzt(jetzt) }
-            .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }.minWithOrNull(vorrang(jetzt, gemerkt))
+            .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
+            .filter { it.ort.kategorie !in EIGENE_ARTEN || it.nahGenug() }.minWithOrNull(vorrang(jetzt, gemerkt))
         Vorschlag(idee, bester?.ort, bester?.entfernung)
     }.sortedBy { it.ort?.sicherOffen(jetzt) != true }
 
-/** Die beste passende Idee mit Ort. Gibt es keine, der nächste offene Ort. */
-fun starttipp(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): Pair<Idee?, Ort>? =
-    vorschlaege(orte, hier, jetzt, gemerkt).firstNotNullOfOrNull { v -> v.ort?.let { v.idee to it } }
-        ?: orte.filter { it.sicherOffen(jetzt) }.minByOrNull { entfernung(hier, it.punkt) }?.let { null to it }
+/** Alle passenden Ideen mit Ort, die beste zuerst. Gibt es keine, der nächste offene Ort. */
+fun passtJetzt(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Pair<Idee?, Ort>> =
+    vorschlaege(orte, hier, jetzt, gemerkt).mapNotNull { v -> v.ort?.let { v.idee to it } }.ifEmpty {
+        listOfNotNull(
+            orte.filter { it.sicherOffen(jetzt) && (it.kategorie !in EIGENE_ARTEN || entfernung(hier, it.punkt) <= NAH) }
+                .minByOrNull { entfernung(hier, it.punkt) }?.let { null to it },
+        )
+    }
 
 data class Treffer(val ort: Ort, val entfernung: Double, val richtung: Double)
 

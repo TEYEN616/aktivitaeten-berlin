@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | [Postpass](https://postpass.geofabrik.de/) (Geofabrik) | Orte und Fußwege aus OpenStreetMap | gratis, Apps erlaubt mit eigenem User-Agent, wenig Anfragen und Zwischenspeichern; nicht für den Massenmarkt, keine Garantie |
 | [kulturdaten.berlin](https://kulturdaten.readme.io/) | Veranstaltungen | gratis, ohne Schlüssel, CC BY |
 | berlin.de, Märkte und Feste | Straßenfeste, Weihnachtsmärkte | offene JSON-Listen, Lizenz nicht geprüft |
-| Android-Geocoder (Google) | Veranstaltungsadressen in Punkte umwandeln | jede Adresse nur einmal |
+| Android-Geocoder (Google) | Veranstaltungsadressen in Punkte umwandeln, „Adresse suchen“ beim Eintragen | jede Veranstaltungsadresse nur einmal; beim Eintragen nur der getippte Text, nie der Standort |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Daten | ODbL, Quellenangabe Pflicht |
 
 Der bekannte Dienst overpass-api.de rät Apps ausdrücklich ab und wird deshalb nicht genutzt.
@@ -31,19 +31,25 @@ mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nut
 Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die erkundeten Orte liegen nur
 auf dem Handy und gehen beim Deinstallieren verloren.
 
-## Startseite
+## Seitenablauf
 
-Der große Vorschlag ist die erste passende Idee aus „Passt jetzt“ mit Ort. Gibt es keine, ist es der nächste sicher offene Ort,
-bei laufender Tour die aktuelle Station. Die Zurück-Geste führt von jeder Seite hierher,
-aus den Ort-Details zuerst auf die Seite darunter.
+- Die Karte ist die Startseite. Unten stehen immer Karte, Rad, Tour und Profil, nur beim Kompass nicht.
+- „Loslaufen“ öffnet überall den Kompass mit einem festen Ziel, „Zur Karte“ beendet ihn. Die Zurück-Geste führt von jeder Seite zur Karte.
+- Ort-Details sind ein Blatt über der Seite, von der man kommt. Die Zurück-Geste schließt zuerst das Blatt.
+- Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station.
+- Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
 
-## Was vorgeschlagen wird
+## Was erscheint und was vorgeschlagen wird
 
-Startseite, Kompass, Glücksrad und Zufallstour schlagen nichts vor, was gerade zu hat. Die Karte zeigt weiter alles.
+Späti, Bar, Essen und Café erscheinen nur, wenn man den Ort selbst gespeichert hat. Alles andere erscheint immer. Die übrigen
+geladenen Lokale findet nur die Suche beim Eintragen.
+
+Karte (Vorschlag), Kompass, Glücksrad und Zufallstour schlagen nichts vor, was gerade zu hat. Als Punkt bleibt es auf der Karte.
 
 - Erst kommt sicher Offenes bis 35 km Entfernung, dann Orte mit unbekannten Zeiten, und die nur zur üblichen Uhrzeit (Café bis 17 Uhr, Bar ab 18 Uhr).
-- Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen.
-- „Bar“ steht nur auf der Startseite und am Glücksrad, wenn es im Umkreis von 5 km etwas Passendes gibt, und führt dann auch dorthin. Das gilt ebenso für Späti, Essen und Café.
+- Späti, Bar, Essen und Café werden nur bis 5 km vorgeschlagen. Weiter entfernte stehen trotzdem auf der Karte.
+- Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen. Am Rad kommen sie nur bei Tageslicht vor.
+- Am Rad und auf der Karte fehlen Arten, bei denen gerade nichts offen hat. Am Rad zählt dabei auch die Entfernung.
 - Vorstellungen (bis 5 Stunden oder ohne bekanntes Ende) fallen ab Beginn heraus, Ausstellungen und Märkte erst am Ende.
 - Kinos und Theater aus OpenStreetMap haben keine Anfangszeiten, dort zählen nur die Öffnungszeiten.
 
@@ -67,6 +73,14 @@ Gespeicherte Orte gelten als erkundet und gut, egal von wem der Tipp kam. Sie si
 Beim Kompass und bei „Passt jetzt“ dürfen sie bis zu 1 km weiter weg sein, Glücksrad und Zufallstour nehmen sie bei jedem
 zweiten Los zuerst. Geschlossenes bleibt außen vor.
 Teilen mit anderen gibt es nicht.
+
+Eintragen geht per Suche in den geladenen Orten, per Adresse oder am eigenen Standort. Name, Art und Notiz bleiben, wie man sie
+speichert, die Öffnungszeiten kommen frisch aus den geladenen Daten.
+
+## Profil
+
+Name und Farbe liegen nur auf dem Handy, ein Konto gibt es nicht. „Orte als Datei sichern“ schreibt alle eigenen Orte als JSON in
+eine selbst gewählte Datei. „Orte aus Datei holen“ ergänzt nur fehlende Orte und ändert oder löscht nichts.
 
 ## Zufallstour
 

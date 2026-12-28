@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -142,24 +141,31 @@ val Schild.bild get() = when (this) {
     Schild.SPASS -> R.drawable.ic_spass
 }
 
-/** Die Schilder als Symbole am Daumen, gleich auf Kompass und Karte. */
+/** Arten zur Auswahl, gleich auf Karte und Glücksrad. [mehrere]: Es dürfen mehrere an sein. */
 @Composable
-fun SchildLeiste(a: Ansicht, waehlen: (Schild) -> Unit, modifier: Modifier = Modifier, aufKarte: Boolean = false) {
+fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, waehlen: (Schild) -> Unit) {
     val schrift = LocalContentColor.current
-    val grund = LocalSchildfarbe.current
-    val alle = schilder(a.jetzt.monthValue)
-    // Beim Wechsel zwischen Kompass und Karte bleibt das gewählte Schild sichtbar.
-    val stelle = rememberLazyListState((alle.indexOf(a.filter.schild) - 3).coerceAtLeast(0))
-    LazyRow(modifier.fillMaxWidth().selectableGroup(), stelle, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-        items(alle) { s ->
-            val an = s == a.filter.schild
-            // Auf der Karte zeigt das erste Schild alle Orte, nicht nur passende: dort keine Uhr.
-            val alleOrte = aufKarte && s == Schild.JETZT
-            Box(
-                Modifier.size(52.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent)
-                    .selectable(an, role = Role.Tab) { waehlen(s) },
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(if (alleOrte) R.drawable.ic_alle else s.bild), if (alleOrte) "Alle Orte" else s.titel, Modifier.size(26.dp), tint = if (an) grund else schrift) }
+    LazyRow(
+        modifier.fillMaxWidth().then(if (mehrere) Modifier else Modifier.selectableGroup()),
+        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(arten, key = { it.name }) { s ->
+            val gewaehlt = an(s)
+            // Das erste Schild zeigt auf der Karte alle Orte. In seiner eigenen Farbe wäre es auf dem Grund unsichtbar.
+            val alle = s == Schild.JETZT
+            val farbe = if (!gewaehlt) schrift else if (alle) Color(s.farbe) else Color(s.schrift)
+            Row(
+                Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (!gewaehlt) Color.Transparent else if (alle) schrift else Color(s.farbe))
+                    .border(1.5.dp, schrift, CircleShape)
+                    .then(
+                        if (mehrere) Modifier.toggleable(gewaehlt, role = Role.Switch) { waehlen(s) }
+                        else Modifier.selectable(gewaehlt, role = Role.Tab) { waehlen(s) },
+                    ).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(painterResource(if (alle) R.drawable.ic_alle else s.bild), null, Modifier.size(20.dp), tint = farbe)
+                Text(if (alle) "Alle" else s.titel, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
         }
     }
 }
@@ -201,27 +207,13 @@ fun OrtZeile(t: Treffer, jetzt: LocalDateTime, erkundet: Boolean, klick: () -> U
     }
 }
 
-/** Vorgeschriebene Nennung der Datenquellen, darüber nur bei Bedarf ein Hinweis zum Laden. */
-@Composable
-fun DatenZeile(l: Ladestand) {
-    val context = LocalContext.current
-    val zeit = l.stand?.let {
-        DateTimeFormatter.ofPattern("d.M., H:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
-    }
-    val hinweis = when {
-        l.laedt -> null
-        l.fehler && zeit != null -> "Ortsdienst gerade nicht erreichbar. Gespeicherte Orte vom $zeit."
-        l.fehler -> "Ortsdienst gerade nicht erreichbar. Nur die Eisbahnen sind da."
-        zeit == null -> "Bisher nur die Eisbahnen geladen"
-        else -> null
-    }
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp)) {
-        if (hinweis != null) Text(hinweis, style = MaterialTheme.typography.bodySmall)
-        Text(
-            "© OpenStreetMap (ODbL), kulturdaten.berlin (CC BY)",
-            Modifier.clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") },
-            style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.Underline,
-        )
+/** Nur wenn beim Laden etwas fehlt. */
+fun ladehinweis(l: Ladestand): String? {
+    val zeit = l.stand?.let { DateTimeFormatter.ofPattern("d.M., H:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
+    return when {
+        l.laedt || !l.fehler -> null
+        zeit != null -> "Ortsdienst gerade nicht erreichbar. Gespeicherte Orte vom $zeit."
+        else -> "Ortsdienst gerade nicht erreichbar. Nur die Eisbahnen sind da."
     }
 }
 

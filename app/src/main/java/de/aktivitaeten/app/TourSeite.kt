@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,16 +55,15 @@ import kotlinx.coroutines.launch
 
 /** Zufallstour oder Kiez-Tour: auswählen, drehen, dem Pfeil nachlaufen, an jeder Station eine Karte aufdecken. */
 @Composable
-fun TourSeite(modell: AppModell, a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> Unit) {
+fun TourSeite(modell: AppModell, a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit) {
     val tour by modell.tour.collectAsStateWithLifecycle()
     val t = tour
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (t == null) "Tour" else "Station ${t.stelle + 1} von ${t.stationen.size}",
                 Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Knopf("Kompass", R.drawable.ic_kompass, klick = zurueck)
         }
         val hier = a.hier
         when {
@@ -143,7 +141,7 @@ private fun ColumnScope.Auswahl(modell: AppModell, a: Ansicht) {
         Text(
             when {
                 nichts && imKiez -> "Die Kiez-Tour lässt sich gerade nicht laden."
-                nichts -> "Dafür finde ich gerade keine 3 Stationen. Nimm mehr Arten oder eine andere Strecke."
+                nichts -> "Hier finde ich gerade keine 3 Stationen. Nimm mehr Arten, eine längere Strecke oder trag eigene Orte in der Nähe ein."
                 dreht -> "Mal sehen …"
                 else -> "${if (imKiez) minOf(KIEZ_STATIONEN, kiez?.stationen(thema)?.size ?: 0) else STATIONEN} geheime Stationen. Du siehst immer nur den nächsten Schritt."
             },

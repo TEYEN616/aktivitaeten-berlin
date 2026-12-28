@@ -35,6 +35,7 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -62,7 +63,7 @@ import org.maplibre.geojson.Point
 private val BERLIN = LatLng(52.52, 13.405)
 
 @Composable
-fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, modifier: Modifier) {
+fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, modifier: Modifier) {
     val context = LocalContext.current
     val dunkel = isSystemInDarkTheme()
     var karte by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -88,6 +89,8 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, modifier: Modifier) {
             karte = m
             m.uiSettings.isRotateGesturesEnabled = false
             m.uiSettings.isTiltGesturesEnabled = false
+            // Die Quellen nennt die Zeile unten auf der Karte.
+            m.uiSettings.isAttributionEnabled = false
             m.cameraPosition = modell.kamera ?: CameraPosition.Builder().target(BERLIN).zoom(10.0).build()
             m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dunkel) "fiord" else "liberty")) {
                 ebenen(it, dunkel)
@@ -102,7 +105,8 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, modifier: Modifier) {
                     PointF(q.x - p.x, q.y - p.y).length()
                 }
                 val id = naechster?.getStringProperty("id")
-                modell.ansicht.value.treffer.firstOrNull { it.ort.id == id }?.let { modell.detail.value = it.ort } != null
+                modell.detail.value = modell.ansicht.value.treffer.firstOrNull { it.ort.id == id }?.ort
+                naechster != null
             }
         }
         onDispose {
@@ -133,6 +137,27 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, modifier: Modifier) {
             val ziel = CameraPosition.Builder().target(LatLng(hier.lat, hier.lon)).zoom(14.0).build()
             modell.kamera = ziel
             karte?.moveCamera(CameraUpdateFactory.newCameraPosition(ziel))
+        }
+    }
+
+    // Eigene Orte liegen oft weit weg: Nach der Auswahl soll wenigstens der nächste zu sehen sein.
+    LaunchedEffect(stil, a.filter.schild) {
+        val k = karte
+        val hier = a.hier
+        if (a.filter.schild == Schild.JETZT || stil == null || k == null || hier == null || a.treffer.isEmpty()) return@LaunchedEffect
+        val sichtbar = k.projection.visibleRegion.latLngBounds
+        val punkte = a.treffer.map { LatLng(it.ort.punkt.lat, it.ort.punkt.lon) }
+        if (punkte.none(sichtbar::contains)) {
+            val rahmen = LatLngBounds.Builder().include(LatLng(hier.lat, hier.lon)).include(punkte.first()).build()
+            k.animateCamera(CameraUpdateFactory.newLatLngBounds(rahmen, (56 * context.resources.displayMetrics.density).toInt()))
+        }
+    }
+
+    // Das Blatt verkleinert die Karte, der gewählte Ort soll sichtbar bleiben.
+    LaunchedEffect(stil, detail?.id) {
+        val k = karte
+        if (detail != null && stil != null && k != null) {
+            k.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(detail.punkt.lat, detail.punkt.lon), maxOf(k.cameraPosition.zoom, 14.0)))
         }
     }
 

@@ -10,15 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -39,55 +41,50 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** Details zu einem Ort, gestaltet wie die Karte einer Tour-Station. */
+/** Details zu einem Ort. Das Blatt schiebt sich von unten über die Seite, von der man kommt. */
 @Composable
-fun OrtSeite(modell: AppModell, ort: Ort, a: Ansicht, kompass: () -> Unit, wegDorthin: (Ort) -> Unit) {
+fun OrtBlatt(modell: AppModell, ort: Ort, a: Ansicht, modifier: Modifier = Modifier, loslaufen: (Ort) -> Unit) {
     val context = LocalContext.current
     val tipps by produceState(emptyList<String>(), ort.id) { value = modell.ortEmpfehlungen(ort) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), Arrangement.End) {
-            Knopf("Kompass", R.drawable.ic_kompass, kompass)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            val weg = a.hier?.let { "${entfernungText(entfernung(it, ort.punkt))} Luftlinie" }.orEmpty()
-            Ortskarte(ort, a, weg, tipps, ausfuehrlich = true) {
-                Knopf("Details") { oeffnen(context, googleMaps(ort)) }
-            }
-        }
-        FlowRow(
-            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Knopf("Weg dorthin", gewaehlt = null, voll = true) { wegDorthin(ort) }
-            val erkundet = ort.id in a.gemerkt
-            Knopf(if (erkundet) "Erkundet" else "Speichern", R.drawable.ic_gemerkt, gewaehlt = erkundet) { modell.merken(ort) }
-        }
+    val erkundet = ort.id in a.gemerkt
+    val hoehe = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    Ortskarte(ort, a, a.hier?.let { entfernungText(entfernung(it, ort.punkt)) }.orEmpty(), tipps, Modifier.fillMaxWidth().heightIn(max = hoehe * 0.55f), zu = { modell.detail.value = null }) {
+        Knopf("Loslaufen", gewaehlt = null, voll = true) { loslaufen(ort) }
+        Knopf(if (erkundet) "Erkundet" else "Speichern", R.drawable.ic_gemerkt, gewaehlt = erkundet) { modell.merken(ort) }
+        Knopf("Google Maps") { oeffnen(context, googleMaps(ort)) }
+        if (erkundet) Knopf("Ändern") { modell.neu.value = Entwurf(ort = ort) }
     }
 }
 
 val KARTE = RoundedCornerShape(20.dp)
 
-/** Karte in der Farbe der Art. [ausfuehrlich]: auch morgen, Saison und Quellen. Orte des Gedenkens bleiben ohne Farbe und Bild. */
+/** Karte in der Farbe der Art. Mit [zu] als Blatt: Knöpfe oben, auch morgen, Saison und Notiz. Orte des Gedenkens bleiben ohne Farbe und Bild. */
 @Composable
-fun Ortskarte(o: Ort, a: Ansicht, ecke: String, tipps: List<String>, ausfuehrlich: Boolean = false, knoepfe: @Composable () -> Unit) {
+fun Ortskarte(o: Ort, a: Ansicht, ecke: String, tipps: List<String>, modifier: Modifier = Modifier.fillMaxSize(), zu: (() -> Unit)? = null, knoepfe: @Composable () -> Unit) {
+    val ausfuehrlich = zu != null
     val schild = o.kategorie.schild
     val ruhig = o.kiez?.ruhig == true
     val farbe = if (ruhig) LocalContentColor.current else Color(schild.farbe)
     val papier = if (ruhig) LocalSchildfarbe.current else Color(schild.schrift)
     CompositionLocalProvider(LocalContentColor provides farbe, LocalSchildfarbe provides papier) {
         Column(
-            Modifier.fillMaxSize().clip(KARTE).background(papier).verticalScroll(rememberScrollState()).padding(if (ruhig) 0.dp else 18.dp),
+            modifier.clip(KARTE).background(papier).verticalScroll(rememberScrollState()).padding(if (ruhig && !ausfuehrlich) 0.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Text(if (ausfuehrlich) o.art else o.kategorie.titel, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 Text(ecke, style = MaterialTheme.typography.titleLarge)
+                zu?.let { IconButton(it) { Icon(painterResource(R.drawable.ic_zu), "Schließen") } }
             }
-            if (!ruhig) Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)).background(farbe), contentAlignment = Alignment.Center) {
+            if (!ruhig && !ausfuehrlich) Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)).background(farbe), contentAlignment = Alignment.Center) {
                 Icon(painterResource(schild.bild), null, Modifier.size(76.dp), tint = papier)
             }
             Text(o.name, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineLarge)
             Text(statusText(o, a.jetzt).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
+            if (ausfuehrlich) {
+                FlowRow(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { knoepfe() }
+                o.notiz?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
+            }
             val tag = a.jetzt.toLocalDate()
             val zeiten = o.termine.isEmpty() && o.kiez == null
             if (zeiten && o.status(a.jetzt) != Status.UNBEKANNT) {
@@ -105,7 +102,7 @@ fun Ortskarte(o: Ort, a: Ansicht, ecke: String, tipps: List<String>, ausfuehrlic
             Text(if (ruhig) "Vor Ort" else "Empfehlung", style = MaterialTheme.typography.titleLarge)
             tipps.forEach { Text(it) }
             o.kiez?.let { Quellen(it.quellen) }
-            FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { knoepfe() }
+            if (!ausfuehrlich) FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { knoepfe() }
         }
     }
 }

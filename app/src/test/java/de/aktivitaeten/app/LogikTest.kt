@@ -133,9 +133,9 @@ class LogikTest {
         )
         fun bar(o: List<Ort>) = vorschlaege(o, mitte, zeit("2026-11-18T21:00")).first { it.idee.kategorie == Kategorie.BAR }.ort?.id
         assertEquals("offen", bar(orte))
-        // Sicher Offenes geht vor, auch wenn es weiter weg ist, aber nicht bis in die nächste Stadt.
-        assertEquals("offen", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
-        assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(53.5, 13.405)) else it }))
+        // Sicher Offenes geht vor, auch wenn es weiter weg ist, bei Bars aber höchstens 5 km.
+        assertEquals("offen", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.56, 13.405)) else it }))
+        assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
         assertEquals("nah", bar(orte.filter { it.id != "offen" }))
     }
 
@@ -435,7 +435,7 @@ class LogikTest {
         assertEquals(6, radFuellen(eins).size)
         assertTrue(radFuellen(emptyList()).isEmpty())
         // Selbst gewählte Arten gehen auch mittags, nur Geschlossenes und Namenloses bleibt draußen.
-        assertEquals(listOf(Schild.BAR), radArten(orte, emptySet(), mitte, zeit("2027-01-13T12:00")).map { it.schild })
+        assertEquals(listOf(Schild.BAR, Schild.EIS), radArten(orte, emptySet(), mitte, zeit("2027-01-13T12:00")).map { it.schild })
     }
 
     @Test fun nichtsVorschlagenWasZuHat() {
@@ -465,7 +465,7 @@ class LogikTest {
         assertEquals("beginnt um 20 Uhr", terminText(termin(stueck, spaeter), zeit("2027-01-13T17:30")))
         // Läuft das Stück schon, zeigt es nur noch die Karte.
         assertEquals(1, filtern(listOf(termin(stueck)), mitte, Filter(), zeit("2027-01-13T17:30")).size)
-        assertNull(starttipp(listOf(termin(stueck)), mitte, zeit("2027-01-13T17:30")))
+        assertTrue(passtJetzt(listOf(termin(stueck)), mitte, zeit("2027-01-13T17:30")).isEmpty())
     }
 
     @Test fun startseiteHatFastImmerEinenVorschlag() {
@@ -474,10 +474,52 @@ class LogikTest {
         val naeher = ort("naeher", Kategorie.CAFE, 52.525, 13.405, "24/7")
         val unbekannt = ort("unbekannt", Kategorie.BAR, 52.5201, 13.405)
         val spaeti = ort("spaeti", Kategorie.SPAETI, 52.54, 13.405, "24/7")
-        fun tipp(vararg o: Ort) = starttipp(o.toList(), mitte, nacht)?.let { (idee, ort) -> idee?.titel to ort.id }
+        fun tipp(vararg o: Ort) = passtJetzt(o.toList(), mitte, nacht).firstOrNull()?.let { (idee, ort) -> idee?.titel to ort.id }
         assertEquals("Schnell zum Späti" to "spaeti", tipp(bar, naeher, spaeti))
         assertEquals(null to "naeher", tipp(bar, naeher, unbekannt))
         assertNull(tipp(unbekannt))
+    }
+
+    @Test fun fremdeOrteNurBeiKulturNaturUndAktivitaeten() {
+        val fremd = listOf(Kategorie.BAR, Kategorie.CAFE, Kategorie.RESTAURANT, Kategorie.IMBISS, Kategorie.SPAETI).map { ort("fremd$it", it, 52.521, 13.405, "24/7") }
+        val frei = listOf(Kategorie.KULTUR, Kategorie.NATUR, Kategorie.SPASS, Kategorie.EIS).map { ort("$it", it, 52.521, 13.405, "24/7") }
+        val meins = ort("fremdBAR", Kategorie.BAR, 52.521, 13.405).copy(name = "Meine Bar", notiz = "gut")
+        val weit = ort("weit", Kategorie.CAFE, 52.62, 13.405, "24/7")
+        assertEquals(frei, sichtbar(fremd + frei, emptyList()))
+        // Eigenes behält Name und Notiz und bekommt frische Zeiten.
+        val da = sichtbar(fremd + frei, listOf(meins, weit))
+        assertEquals(listOf(meins.copy(zeiten = "24/7"), weit) + frei, da)
+        val jetzt = zeit("2027-01-13T14:00")
+        assertEquals(listOf(Schild.BAR, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), radArten(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
+        // Das Café ist 11 km weg: auf der Karte ja, als Vorschlag nein.
+        assertTrue("weit" in filtern(da, mitte, Filter(Schild.CAFE), jetzt).map { it.ort.id })
+        assertTrue(passtJetzt(da, mitte, jetzt).none { it.second.id == "weit" })
+        assertTrue(radfelder(da, setOf("weit"), mitte, jetzt).none { f -> f.orte.any { it.ort.id == "weit" } })
+        assertTrue(passtJetzt(listOf(weit), mitte, jetzt).isEmpty())
+        // Nachts kein dunkler Park am Rad.
+        assertFalse(Schild.NATUR in radArten(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
+    }
+
+    @Test fun sicherungErgaenztNur() {
+        val a = ort("a", Kategorie.BAR, 52.52, 13.405).copy(name = "Neu", notiz = "x")
+        val b = ort("b", Kategorie.CAFE, 52.52, 13.405, "24/7")
+        val alt = orteLesen(orteSchreiben(listOf(a.copy(name = "Alt"), b, b)))
+        assertEquals(listOf(a, b), ergaenzen(listOf(a), alt))
+        assertEquals(listOf(a), orteLesen(orteSchreiben(listOf(a))))
+    }
+
+    @Test fun orteSuchen() {
+        val orte = listOf(
+            ort("Zum Café Müller", Kategorie.CAFE, 52.521, 13.405), ort("Cafe Muller", Kategorie.CAFE, 52.55, 13.405),
+            ort("Café Mü", Kategorie.CAFE, 52.53, 13.405), ort("Späti", Kategorie.SPAETI, 52.52, 13.405).copy(adresse = "Müllerstraße 5, 13353 Berlin"),
+            ort(OHNE_NAMEN, Kategorie.SPAETI, 52.52, 13.405),
+        )
+        fun ids(s: String) = ortSuchen(orte, s, mitte).map { it.id }
+        assertEquals(listOf("Café Mü", "Cafe Muller", "Zum Café Müller"), ids("cafe mü"))
+        assertEquals(listOf("Späti"), ids("Müllerstrasse 5"))
+        assertEquals(listOf("Späti"), ids("späti 13353"))
+        for (s in listOf("", " ", "x", "kiosk", "café xyz", "?!")) assertTrue(s, ids(s).isEmpty())
+        assertEquals(1, ortSuchen(orte, "cafe", null, 1).size)
     }
 
     @Test fun zufallstour() {
