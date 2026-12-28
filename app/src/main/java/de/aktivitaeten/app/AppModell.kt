@@ -57,6 +57,8 @@ data class Ansicht(
     val rad: List<Radfeld> = emptyList(),
     /** Je Art, für die es gerade etwas gibt, ein Feld mit den besten Orten. */
     val artenJetzt: List<Radfeld> = emptyList(),
+    /** Wie [artenJetzt], aber notfalls mit eigenen Orten aus der ganzen Stadt. */
+    val radArten: List<Radfeld> = emptyList(),
     val tourArten: List<Schild> = emptyList(),
     /** Zur Auswahl auf der Karte: Arten, bei denen gerade etwas offen hat, egal wie weit weg. */
     val kartenArten: List<Schild> = emptyList(),
@@ -418,7 +420,7 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(
         jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
-        radfelder(orte, merker, hier, jetzt), artenJetzt, tourArten(orte, merker, hier, jetzt),
+        radfelder(orte, merker, hier, jetzt), artenJetzt, artenJetzt(orte, merker, hier, jetzt, weit = true), tourArten(orte, merker, hier, jetzt),
         kartenArten, alle.isNotEmpty() && gemerkt.isEmpty() && wahl.art == null,
     )
 }

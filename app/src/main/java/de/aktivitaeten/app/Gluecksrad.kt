@@ -67,11 +67,11 @@ import kotlinx.coroutines.launch
 /** [orte]: die Auswahl, aus der das Los zieht. */
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
-/** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. */
-private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, passt: (Ort) -> Boolean) = orte
+/** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. [weit]: Ist nichts nah genug, zählt die ganze Stadt. */
+private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, weit: Boolean, passt: (Ort) -> Boolean) = orte
     .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
     .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-    .filter { it.nahGenug() }
+    .let { alle -> alle.filter { it.nahGenug() }.ifEmpty { alle.filter { weit && it.entfernung <= STADTWEIT } } }
     .sortedWith(vorrang(jetzt, gemerkt))
     .let { alle -> alle.filter { it.ort.sicherOffen(jetzt) }.ifEmpty { alle } }
 
@@ -82,15 +82,15 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     val arten = passend.map { it.kategorie }
     val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
-        .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie == idee.kategorie }.take(8)) }
-    val erkundet = auswahl(orte, gemerkt, hier, jetzt) { it.id in gemerkt && it.kategorie in arten }
+        .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl(orte, gemerkt, hier, jetzt, weit = true) { it.kategorie == idee.kategorie }.take(8)) }
+    val erkundet = auswahl(orte, gemerkt, hier, jetzt, weit = true) { it.id in gemerkt && it.kategorie in arten }
     return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
 
 /** Alle Arten, für die es gerade etwas gibt, je mit den besten Orten zuerst. Natur und Baden nur bei Tageslicht. */
-fun artenJetzt(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
+fun artenJetzt(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, weit: Boolean = false): List<Radfeld> =
     schilder(jetzt.monthValue).filter { it != Schild.JETZT && it != Schild.GEMERKT }.map { s ->
-        Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { o ->
+        Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt, weit) { o ->
             o.kategorie in s.kategorien && (o.kategorie !in DRAUSSEN || IDEEN.any { it.kategorie == o.kategorie && it.passt(jetzt) })
         }.take(8))
     }.filter { it.orte.isNotEmpty() }
@@ -119,7 +119,7 @@ val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     // Hat eine gewählte Art inzwischen zu, fällt sie heraus.
-    val zurWahl = a.artenJetzt.filter { it.schild != Schild.NATUR } + a.rad.filter { it.schild == Schild.GEMERKT }
+    val zurWahl = a.radArten.filter { it.schild != Schild.NATUR } + a.rad.filter { it.schild == Schild.GEMERKT }
     val rad = zurWahl.filter { it.schild in gewaehlt }.ifEmpty { a.rad }.ifEmpty { zurWahl }
     var felder by remember { mutableStateOf(radFuellen(rad)) }
     var dreht by remember { mutableStateOf(false) }

@@ -494,7 +494,11 @@ class LogikTest {
         // Das Café ist 11 km weg: auf der Karte ja, als Vorschlag nein.
         assertTrue("weit" in filtern(da, mitte, Filter(Schild.CAFE), jetzt).map { it.ort.id })
         assertTrue(passtJetzt(da, mitte, jetzt).none { it.second.id == "weit" })
-        assertTrue(radfelder(da, setOf("weit"), mitte, jetzt).none { f -> f.orte.any { it.ort.id == "weit" } })
+        // Nur am Rad zählt es doch, solange es kein nahes gibt.
+        fun amRad(o: List<Ort>) = (radfelder(o, setOf("weit"), mitte, jetzt) + artenJetzt(o, setOf("weit"), mitte, jetzt, weit = true)).filter { it.schild == Schild.CAFE }
+        assertEquals(listOf(listOf("weit"), listOf("weit")), amRad(da).map { f -> f.orte.map { it.ort.id } })
+        assertTrue(amRad(da + ort("nah", Kategorie.CAFE, 52.521, 13.405, "24/7")).all { f -> f.orte.map { it.ort.id } == listOf("nah") })
+        assertTrue(artenJetzt(da, setOf("weit"), mitte, jetzt).none { it.schild == Schild.CAFE })
         assertTrue(passtJetzt(listOf(weit), mitte, jetzt).isEmpty())
         // Parks sind am Rad nicht gewünscht, auf der Karte schon.
         assertFalse(Schild.NATUR in radfelder(da, emptySet(), mitte, jetzt).map { it.schild })
