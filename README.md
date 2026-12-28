@@ -4,9 +4,9 @@
 
 **Ein Pfeil führt dich zu Fuß zum nächsten Späti, zur nächsten Bar oder zum nächsten Essen.**
 
-<a href="docs/demo/index.html"><img src="docs/bilder/demo.png" width="300" alt="Demo zum Anklicken"></a>
+<a href="https://teyen616.github.io/aktivitaeten-berlin/demo/"><img src="docs/bilder/demo.png" width="300" alt="Demo zum Anklicken"></a>
 
-<sub>Datei herunterladen und im Browser öffnen. Läuft ohne Installation, alle Orte darin sind erfunden.</sub>
+<sub>Öffnet sich direkt im Browser, ohne Installation. Alle Orte darin sind erfunden.</sub>
 
 </div>
 
