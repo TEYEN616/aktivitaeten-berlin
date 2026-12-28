@@ -16,6 +16,16 @@ android {
         versionName = "0.2"
         // Nur das eigene Handy: spart die Bibliotheken für andere Prozessoren.
         ndk { abiFilters += "arm64-v8a" }
+        manifestPlaceholders["appName"] = "Aktivitäten"
+    }
+    buildTypes {
+        // Haupt-App, nur aus main bauen: assembleStabil
+        create("stabil") { initWith(getByName("debug")) }
+        // Test-App für alles andere, liegt mit eigenen Daten daneben: assembleDebug
+        debug {
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["appName"] = "Aktivitäten Test"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

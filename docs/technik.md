@@ -9,6 +9,15 @@ JDK 21 und Android-SDK 36 nötig, `JAVA_HOME` muss auf das JDK zeigen.
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Auf dem Handy liegen zwei Apps nebeneinander, jede mit eigenen Orten:
+
+| App | Kennung | Bauen | Inhalt |
+|---|---|---|---|
+| Aktivitäten | `de.aktivitaeten.app` | `./gradlew assembleStabil`, ergibt `stabil/app-stabil.apk` | nur Stand von `main` |
+| Aktivitäten Test | `de.aktivitaeten.app.test` | `./gradlew assembleDebug` | neue Features aus Branches |
+
+Nur überschreiben (`install -r`), nie deinstallieren: Sonst sind die gespeicherten Orte weg.
+
 ## Dienste und Regeln (geprüft am 24.12.2026)
 
 | Dienst | Wofür | Regeln |

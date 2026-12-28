@@ -8,7 +8,7 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Aktivitäten"
+        android:label="${appName}"
         android:theme="@style/Theme.App">
         <activity
             android:name=".MainActivity"
