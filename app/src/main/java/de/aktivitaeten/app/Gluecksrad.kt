@@ -4,9 +4,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,10 +34,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -42,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -67,19 +78,25 @@ data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer
 /** So weit darf ein erkundeter Ort weg sein, damit ihn das Rad zieht: einmal quer durch die Stadt, nicht bis Paris. */
 private const val RADIUS_GEMERKT = 35_000.0
 
+private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, passt: (Ort) -> Boolean) = orte
+    .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
+    .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
+    .sortedBy { rang(it, gemerkt) + if (it.ort.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN }
+
 /** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu Passendes aus den erkundeten Orten. */
 fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> {
-    fun auswahl(passt: (Ort) -> Boolean) = orte
-        .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
-        .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-        .sortedBy { rang(it, gemerkt) + if (it.ort.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN }
     val passend = IDEEN.filter { it.passt(jetzt) }
     val arten = passend.map { it.kategorie }
     val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
-        .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl { it.kategorie == idee.kategorie }.take(8)) }
-    return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, auswahl { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT })).filter { it.orte.isNotEmpty() }
+        .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie == idee.kategorie }.take(8)) }
+    val erkundet = auswahl(orte, gemerkt, hier, jetzt) { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT }
+    return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
+
+/** Selbst gewählte Arten gelten zu jeder Uhrzeit, solange nicht alles zu hat. */
+fun radArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
+    HAUPTARTEN.map { s -> Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie in s.kategorien }.take(8)) }.filter { it.orte.isNotEmpty() }
 
 private val GEHEIM = Color(0xFF3D64E6)
 
@@ -100,8 +117,10 @@ fun radZiel(winkel: Float, feld: Int, anzahl: Int, versatz: Float, rechtsherum: 
 val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 
 @Composable
-fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> Unit, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
-    var felder by remember { mutableStateOf(radFuellen(a.rad)) }
+fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, zurueck: () -> Unit, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
+    var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
+    val rad = if (gewaehlt.isEmpty()) a.rad else a.radArten.filter { it.schild in gewaehlt }
+    var felder by remember { mutableStateOf(radFuellen(rad)) }
     var dreht by remember { mutableStateOf(false) }
     var ergebnis by remember { mutableStateOf<Treffer?>(null) }
     val winkel = remember { Animatable(0f) }
@@ -110,15 +129,15 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
     val gemerkt by rememberUpdatedState(a.gemerkt)
 
     // Beim Drehen und solange ein Ergebnis steht, darf sich das Rad nicht unter dem Zeiger ändern.
-    LaunchedEffect(a.rad, dreht, ergebnis) { if (!dreht && ergebnis == null) felder = radFuellen(a.rad) }
+    LaunchedEffect(rad, dreht, ergebnis) { if (!dreht && ergebnis == null) felder = radFuellen(rad) }
     LaunchedEffect(felder.size) {
         if (felder.size > 1) snapshotFlow { radFeld(winkel.value, felder.size) }.distinctUntilChanged().drop(1)
             .collect { fuehlen.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     }
 
     val drehen = { rechtsherum: Boolean ->
-        if (!dreht && a.rad.isNotEmpty()) {
-            val neu = radFuellen(a.rad)
+        if (!dreht && rad.isNotEmpty()) {
+            val neu = radFuellen(rad)
             felder = neu
             dreht = true
             ergebnis = null
@@ -131,6 +150,11 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
         }
     }
 
+    var gestartet by rememberSaveable { mutableStateOf(!vonSelbst) }
+    LaunchedEffect(rad.isEmpty()) {
+        if (!gestartet && rad.isNotEmpty()) { gestartet = true; drehen(true) }
+    }
+
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Glücksrad", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
@@ -138,8 +162,9 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
         }
         if (a.hier == null) return@Column StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
         if (felder.isEmpty()) {
-            Text("Gerade ist nichts Passendes geladen. Schau später noch einmal vorbei.", Modifier.padding(20.dp), style = MaterialTheme.typography.headlineSmall)
-            return@Column
+            val rat = if (gewaehlt.isEmpty()) "Gerade ist nichts Passendes geladen. Schau später noch einmal vorbei." else "Davon hat gerade nichts offen. Nimm etwas dazu."
+            Text(rat, Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
+            return@Column Lustauswahl(gewaehlt) { gewaehlt = it }
         }
         Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         val unten = felder[radFeld(winkel.value, felder.size)]
@@ -148,7 +173,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 124.dp)) {
             Text(unten.titel, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (fund == null) {
-                Text(if (dreht) "Mal sehen …" else "Wische das Rad an oder tippe auf „Drehen“.", style = MaterialTheme.typography.titleLarge)
+                Text(if (dreht) "Mal sehen …" else "Tippe auf das Rad oder wische es an.", style = MaterialTheme.typography.titleLarge)
             } else {
                 Column(
                     Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { details(fund.ort) }.heightIn(min = 48.dp)
@@ -159,9 +184,29 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, zurueck: () -> 
                 }
             }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (fund != null) Knopf("Weg dorthin", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
             if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
+        }
+        Lustauswahl(gewaehlt) { if (!dreht) { gewaehlt = it; ergebnis = null } }
+    }
+}
+
+/** Was ins Glücksrad kommt, mit denselben Symbolen wie am Kompass. */
+@Composable
+private fun Lustauswahl(gewaehlt: List<Schild>, waehlen: (List<Schild>) -> Unit) {
+    val schrift = LocalContentColor.current
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Worauf hast du Lust?", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HAUPTARTEN.forEach { s ->
+                val an = s in gewaehlt
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent).border(1.5.dp, schrift, CircleShape)
+                        .toggleable(an, role = Role.Switch) { waehlen(if (an) gewaehlt - s else gewaehlt + s) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(painterResource(s.bild), s.titel, Modifier.size(26.dp), tint = if (an) LocalSchildfarbe.current else schrift) }
+            }
         }
     }
 }
@@ -179,7 +224,7 @@ fun Rad(felder: List<Radfeld>, winkel: Animatable<Float, *>, dreht: Boolean, dre
     var gezogen by remember { mutableFloatStateOf(0f) }
     val beschreibung = if (geheim) "Glücksrad mit geheimen Zielen" else "Glücksrad mit " + felder.map { it.titel }.distinct().joinToString(", ")
     Canvas(
-        modifier.semantics { contentDescription = beschreibung }.pointerInput(Unit) {
+        modifier.semantics { contentDescription = beschreibung }.pointerInput(Unit) { detectTapGestures { start(true) } }.pointerInput(Unit) {
             detectDragGestures(
                 onDragStart = { gezogen = 0f },
                 onDragEnd = { if (abs(gezogen) > 8f) start(gezogen > 0) },

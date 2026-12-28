@@ -49,7 +49,11 @@ data class Ansicht(
     /** Ziel von Hand oder vom Glücksrad gewählt: Dann zählt seine Art, nicht das Schild in der Leiste. */
     val gewaehlt: Boolean = false,
     val rad: List<Radfeld> = emptyList(),
+    /** Für die Auswahl am Glücksrad: je Art ein Feld. */
+    val radArten: List<Radfeld> = emptyList(),
     val tourArten: List<Schild> = emptyList(),
+    /** Der Vorschlag der Startseite. Ohne Idee ist es der nächste offene Ort. */
+    val tipp: Pair<Idee?, Treffer>? = null,
 ) {
     /** Farbe des Bildschirms. */
     val farbschild get() = when {
@@ -289,8 +293,8 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         return true
     }
 
-    suspend fun tourEmpfehlungen(t: Tour): List<String> =
-        withContext(Dispatchers.Default) { empfehlungen(t.station, alleOrte(), t, LocalDateTime.now(), merker()) }
+    suspend fun ortEmpfehlungen(o: Ort): List<String> =
+        withContext(Dispatchers.Default) { empfehlungen(o, alleOrte(), tour.value, LocalDateTime.now(), merker()) }
 
     fun naechstesZiel() = zielwahl.update { Zielwahl(index = if (it.ort == null) it.index + 1 else 0) }
 }
@@ -318,5 +322,9 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
-    return Ansicht(jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null, radfelder(orte, merker, hier, jetzt), tourArten(orte, merker, hier, jetzt))
+    return Ansicht(
+        jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
+        radfelder(orte, merker, hier, jetzt), radArten(orte, merker, hier, jetzt), tourArten(orte, merker, hier, jetzt),
+        starttipp(orte, hier, jetzt, merker)?.let { (i, o) -> i to treffer(o) },
+    )
 }

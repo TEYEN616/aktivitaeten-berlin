@@ -72,6 +72,11 @@ fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime, gemerkt: Se
         Vorschlag(idee, bester?.first, bester?.third)
     }
 
+/** Die beste passende Idee mit Ort. Gibt es keine, der nächste offene Ort. */
+fun starttipp(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): Pair<Idee?, Ort>? =
+    vorschlaege(orte, hier, jetzt, gemerkt).firstNotNullOfOrNull { v -> v.ort?.let { v.idee to it } }
+        ?: orte.filter { it.status(jetzt) == Status.OFFEN }.minByOrNull { entfernung(hier, it.punkt) }?.let { null to it }
+
 data class Treffer(val ort: Ort, val entfernung: Double, val richtung: Double)
 
 data class Filter(

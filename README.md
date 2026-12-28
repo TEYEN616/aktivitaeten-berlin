@@ -19,10 +19,11 @@
 
 **Mein Gedanke:** Einfach loslaufen statt Karten lesen. Eine Farbe pro Art, ein Pfeil, immer nur der nächste Schritt, keine Kosten.
 
+- **Wohin jetzt?** Beim Öffnen ein Vorschlag, der gerade passt. Einmal tippen und loslaufen
 - **Wegführung:** „300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass und zeigt nur den nächsten Schritt
 - **Passt jetzt:** Ideen nach Uhrzeit und Jahreszeit
 - **Heute los:** Veranstaltungen in Berlin
-- **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt nur Ideen, die gerade passen
+- **Glücksrad:** Drehen, wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast
 - **Zufallstour:** Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Spielkarte mit Infos und Empfehlung auf
 - **Kiez-Tour:** Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz
 

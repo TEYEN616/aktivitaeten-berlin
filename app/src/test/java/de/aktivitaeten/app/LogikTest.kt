@@ -432,6 +432,20 @@ class LogikTest {
         val eins = radfelder(orte, emptySet(), mitte, zeit("2027-01-13T19:00"))
         assertEquals(6, radFuellen(eins).size)
         assertTrue(radFuellen(emptyList()).isEmpty())
+        // Selbst gewählte Arten gehen auch mittags, nur Geschlossenes und Namenloses bleibt draußen.
+        assertEquals(listOf(Schild.BAR), radArten(orte, emptySet(), mitte, zeit("2027-01-13T12:00")).map { it.schild })
+    }
+
+    @Test fun startseiteHatFastImmerEinenVorschlag() {
+        val nacht = zeit("2027-01-13T04:30") // Nur der Späti passt.
+        val bar = ort("bar", Kategorie.BAR, 52.53, 13.405, "24/7")
+        val naeher = ort("naeher", Kategorie.CAFE, 52.525, 13.405, "24/7")
+        val unbekannt = ort("unbekannt", Kategorie.BAR, 52.5201, 13.405)
+        val spaeti = ort("spaeti", Kategorie.SPAETI, 52.54, 13.405, "24/7")
+        fun tipp(vararg o: Ort) = starttipp(o.toList(), mitte, nacht)?.let { (idee, ort) -> idee?.titel to ort.id }
+        assertEquals("Schnell zum Späti" to "spaeti", tipp(bar, naeher, spaeti))
+        assertEquals(null to "naeher", tipp(bar, naeher, unbekannt))
+        assertNull(tipp(unbekannt))
     }
 
     @Test fun zufallstour() {
