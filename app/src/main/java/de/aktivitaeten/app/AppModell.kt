@@ -316,9 +316,9 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     } else {
         // "Nur offene" gehört zur Karte; hier hat Offenes ohnehin Vorrang.
         val gefiltert = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
-        // Erkundetes zuerst; bei Veranstaltungen zählt weiter der Tag.
-        val passend = if (filter.schild == Schild.HEUTE) gefiltert else gefiltert.sortedBy { rang(it, merker) }
-        val moeglich = passend.asSequence().filter { it.ort.status(jetzt) != Status.ZU }.take(20).toList().ifEmpty { passend.take(20) }
+        val moeglich = gefiltert.filter { it.ort.lohntJetzt(jetzt) }.sortedWith(vorrang(jetzt, merker))
+            // Heute keine Veranstaltung mehr: die der nächsten Tage, als "Demnächst" beschriftet.
+            .ifEmpty { gefiltert.filter { filter.schild == Schild.HEUTE && it.ort.status(jetzt) == Status.UNBEKANNT } }.take(20)
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()

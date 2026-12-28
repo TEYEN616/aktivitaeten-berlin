@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Diese Arten stehen auf der Startseite und am Glücksrad immer an derselben Stelle. */
+/** Diese Arten stehen auf der Startseite und am Glücksrad zur Wahl, solange es dafür gerade etwas gibt. */
 val HAUPTARTEN = listOf(Schild.SPAETI, Schild.ESSEN, Schild.CAFE, Schild.BAR)
 
 /** Ein Vorschlag groß, alles andere klein darunter. Ein Tipper genügt zum Loslaufen. */
@@ -52,7 +52,7 @@ fun StartSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean
             ) { oeffne(Seite.TOUR) }
             a.hier == null && !erlaubt -> Kasten(null, "Einmal nötig", "Wo bist du gerade?", null, "Dein genauer Standort bleibt auf dem Handy.", "Standort erlauben", erlauben)
             a.hier == null -> Kasten(null, "Einen Moment", "Standort wird gesucht …", null, "Geht am schnellsten draußen oder am Fenster. Ist der Standort am Handy eingeschaltet?")
-            tipp == null -> Kasten(null, "Passt jetzt", "Noch keine Idee", null, leerText(Schild.JETZT, laden))
+            tipp == null -> Kasten(null, "Passt jetzt", "Noch keine Idee", null, leerText(Schild.JETZT, laden, false))
             else -> {
                 val (idee, ziel) = tipp
                 Kasten(
@@ -65,10 +65,12 @@ fun StartSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean
                 }
             }
         }
-        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Ohne Standort bleiben alle Arten stehen und führen zur Standortfrage.
+        val arten = if (a.hier == null) HAUPTARTEN else a.radArten.map { it.schild }
+        if (arten.isNotEmpty()) Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Oder lieber", style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HAUPTARTEN.forEach { s ->
+                arten.forEach { s ->
                     Column(
                         Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(Color(s.farbe))
                             .clickable(role = Role.Button) { modell.schildWaehlen(s); oeffne(Seite.KOMPASS) }.padding(vertical = 14.dp),

@@ -81,7 +81,7 @@ fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
         when {
             a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
             ziel == null -> Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
-                Text(leerText(a.filter.schild, laden), style = MaterialTheme.typography.headlineSmall)
+                Text(leerText(a.filter.schild, laden, a.gemerkt.isNotEmpty()), style = MaterialTheme.typography.headlineSmall)
             }
             else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
         }
@@ -236,13 +236,13 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
     }
 }
 
-fun leerText(schild: Schild, laden: Ladestand) = when {
-    schild == Schild.GEMERKT -> "Noch nichts erkundet. Öffne einen Ort, der gut war, und tippe auf „Speichern“."
+fun leerText(schild: Schild, laden: Ladestand, erkundet: Boolean) = when {
+    schild == Schild.GEMERKT && !erkundet -> "Noch nichts erkundet. Öffne einen Ort, der gut war, und tippe auf „Speichern“."
     schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
     schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe auf der Karte oben rechts auf den Kreispfeil."
     laden.laedt -> "Orte werden geladen …"
     laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe auf der Karte oben rechts auf den Kreispfeil."
-    else -> "Hier in der Nähe nichts gefunden. Wähle unten etwas anderes."
+    else -> "Davon hat gerade nichts offen. Wähle unten etwas anderes oder schau auf der Karte nach."
 }
 
 /** Bedient wird unten, oben bleibt die Karte frei. */

@@ -46,8 +46,20 @@ val IDEEN = listOf(
 
 data class Vorschlag(val idee: Idee, val ort: Ort?, val entfernung: Double?)
 
-/** So viel weiter darf ein sicher offener Ort weg sein als einer mit unbekannten Zeiten. */
-const val VORTEIL_OFFEN = 2000.0
+val DRAUSSEN = setOf(Kategorie.NATUR, Kategorie.BADEN, Kategorie.TISCHTENNIS)
+
+/** Sind die Zeiten unbekannt: Hat so ein Ort um diese Uhrzeit normalerweise offen? */
+fun Kategorie.ueblich(jetzt: LocalDateTime) = when (this) {
+    Kategorie.CAFE -> jetzt.hour in 6..16
+    Kategorie.KULTUR -> jetzt.hour in 10..16
+    // Ein Imbiss passt auch zu den Essenszeiten, ein Restaurant aber nicht mitten in der Nacht.
+    Kategorie.IMBISS -> IDEEN.any { (it.kategorie == this || it.kategorie == Kategorie.RESTAURANT) && it.passt(jetzt) }
+    Kategorie.RESTAURANT, Kategorie.BAR, Kategorie.EIS, Kategorie.SPASS -> IDEEN.any { it.kategorie == this && it.passt(jetzt) }
+    else -> true
+}
+
+/** Einmal quer durch die Stadt. Weiter weg hilft es nicht, dass ein Ort offen ist. */
+const val STADTWEIT = 35_000.0
 
 /** Gespeicherte Orte sind erkundet und für gut befunden. So viel weiter dürfen sie weg sein als ein unbekannter Ort. */
 const val VORTEIL_ERKUNDET = 1000.0
@@ -55,27 +67,28 @@ const val VORTEIL_ERKUNDET = 1000.0
 /** Entfernung für die Rangfolge: Erkundetes rückt vor. Angezeigt wird immer die echte Entfernung. */
 fun rang(t: Treffer, erkundet: Set<String>) = t.entfernung - if (t.ort.id in erkundet) VORTEIL_ERKUNDET else 0.0
 
+/** Erst alles sicher Offene, dann Orte mit unbekannten Zeiten, jeweils das Nächste zuerst. */
+fun vorrang(jetzt: LocalDateTime, erkundet: Set<String>) =
+    compareBy<Treffer>({ it.entfernung > STADTWEIT || !it.ort.sicherOffen(jetzt) }, { rang(it, erkundet) })
+
 /** Jedes zweite Los nimmt Erkundetes zuerst, sonst bleibt es eine Überraschung. */
 fun <T> mischen(liste: List<T>, zufall: Random = Random, erkundet: (T) -> Boolean): List<T> {
     val gemischt = liste.shuffled(zufall)
     return if (zufall.nextBoolean()) gemischt.sortedByDescending(erkundet) else gemischt
 }
 
-/** Passende Ideen, je mit dem besten Ort: nah, möglichst offen und möglichst schon erkundet. */
-fun vorschlaege(orte: List<Ort>, hier: Punkt?, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Vorschlag> =
+/** Passende Ideen, je mit dem besten Ort. Ideen mit sicher offenem Ort stehen vorn. */
+fun vorschlaege(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Vorschlag> =
     IDEEN.filter { it.passt(jetzt) }.map { idee ->
-        val auswahl = orte.filter { it.kategorie == idee.kategorie && it.lohntJetzt(jetzt) }.map { o ->
-            val nachteil = (if (o.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN) - if (o.id in gemerkt) VORTEIL_ERKUNDET else 0.0
-            Triple(o, nachteil, hier?.let { entfernung(it, o.punkt) })
-        }
-        val bester = auswahl.minByOrNull { it.second + (it.third ?: 0.0) }
-        Vorschlag(idee, bester?.first, bester?.third)
-    }
+        val bester = orte.filter { it.kategorie == idee.kategorie && it.lohntJetzt(jetzt) }
+            .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }.minWithOrNull(vorrang(jetzt, gemerkt))
+        Vorschlag(idee, bester?.ort, bester?.entfernung)
+    }.sortedBy { it.ort?.sicherOffen(jetzt) != true }
 
 /** Die beste passende Idee mit Ort. Gibt es keine, der nächste offene Ort. */
 fun starttipp(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): Pair<Idee?, Ort>? =
     vorschlaege(orte, hier, jetzt, gemerkt).firstNotNullOfOrNull { v -> v.ort?.let { v.idee to it } }
-        ?: orte.filter { it.status(jetzt) == Status.OFFEN }.minByOrNull { entfernung(hier, it.punkt) }?.let { null to it }
+        ?: orte.filter { it.sicherOffen(jetzt) }.minByOrNull { entfernung(hier, it.punkt) }?.let { null to it }
 
 data class Treffer(val ort: Ort, val entfernung: Double, val richtung: Double)
 
@@ -90,7 +103,7 @@ fun filtern(orte: List<Ort>, hier: Punkt, f: Filter, jetzt: LocalDateTime, gemer
         when (f.schild) {
             Schild.GEMERKT -> it.id in gemerkt
             Schild.HEUTE -> it.kategorie == Kategorie.TERMIN && it.status(jetzt) != Status.ZU
-            Schild.JETZT -> it.termine.isEmpty() || it.lohntJetzt(jetzt)
+            Schild.JETZT -> it.termine.isEmpty() || it.status(jetzt) == Status.OFFEN
             else -> it.kategorie in f.schild.kategorien
         }
     }
@@ -115,7 +128,7 @@ fun aufDemWeg(orte: List<Ort>, hier: Punkt, ziel: Ort, jetzt: LocalDateTime, anz
         .filter { it.id != ziel.id }
         .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
         .filter { it.entfernung <= grenze && gleicheRichtung(kurs, it.richtung) && it.ort.lohntJetzt(jetzt) }
-        .sortedWith(compareBy({ it.ort.id !in gemerkt }, { it.entfernung }))
+        .sortedWith(compareBy({ !it.ort.sicherOffen(jetzt) }, { it.ort.id !in gemerkt }, { it.entfernung }))
         .distinctBy { it.ort.kategorie }
         .sortedBy { it.ort.kategorie == ziel.kategorie }
         .take(anzahl)

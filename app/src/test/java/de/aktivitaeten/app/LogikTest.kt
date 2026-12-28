@@ -133,8 +133,10 @@ class LogikTest {
         )
         fun bar(o: List<Ort>) = vorschlaege(o, mitte, zeit("2026-11-18T21:00")).first { it.idee.kategorie == Kategorie.BAR }.ort?.id
         assertEquals("offen", bar(orte))
-        // Weit entfernt hilft "offen" nicht mehr.
-        assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
+        // Sicher Offenes geht vor, auch wenn es weiter weg ist, aber nicht bis in die nächste Stadt.
+        assertEquals("offen", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
+        assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(53.5, 13.405)) else it }))
+        assertEquals("nah", bar(orte.filter { it.id != "offen" }))
     }
 
     @Test fun erkundetesHatVorrang() {
@@ -428,12 +430,40 @@ class LogikTest {
         assertEquals(listOf(Schild.BAR), felder("2027-01-13T23:00", setOf("bahn", "zu")))
         assertEquals(listOf(Schild.BAR, Schild.GEMERKT), felder("2027-01-13T23:00", setOf("bar")))
         val paris = ort("paris", Kategorie.BAR, 48.86, 2.35, "24/7")
-        assertEquals(listOf(Schild.BAR), radfelder(listOf(paris), setOf("paris"), mitte, zeit("2027-01-13T23:00")).map { it.schild })
+        assertTrue(radfelder(listOf(paris), setOf("paris"), mitte, zeit("2027-01-13T23:00")).isEmpty())
         val eins = radfelder(orte, emptySet(), mitte, zeit("2027-01-13T19:00"))
         assertEquals(6, radFuellen(eins).size)
         assertTrue(radFuellen(emptyList()).isEmpty())
         // Selbst gewählte Arten gehen auch mittags, nur Geschlossenes und Namenloses bleibt draußen.
         assertEquals(listOf(Schild.BAR), radArten(orte, emptySet(), mitte, zeit("2027-01-13T12:00")).map { it.schild })
+    }
+
+    @Test fun nichtsVorschlagenWasZuHat() {
+        val cafe = ort("cafe", Kategorie.CAFE, 52.521, 13.405, "Mo-Su 09:00-18:00")
+        val spaetes = ort("spaetes", Kategorie.CAFE, 52.55, 13.405, "Mo-Su 09:00-23:00")
+        val unbekannt = ort("unbekannt", Kategorie.CAFE, 52.5201, 13.405)
+        fun arten(s: String, vararg o: Ort) = radArten(o.toList(), emptySet(), mitte, zeit(s)).flatMap { f -> f.orte.map { it.ort.id } }
+        assertEquals(listOf("cafe"), arten("2027-01-13T15:00", cafe, unbekannt))
+        assertEquals(listOf("unbekannt"), arten("2027-01-13T15:00", unbekannt))
+        // Abends verschwindet "Café", außer ein Café hat wirklich noch offen.
+        assertTrue(arten("2027-01-13T20:00", cafe, unbekannt).isEmpty())
+        assertEquals(listOf("spaetes"), arten("2027-01-13T20:00", cafe, unbekannt, spaetes))
+        // Ein Park ohne Zeiten gilt als offen.
+        assertTrue(ort("park", Kategorie.NATUR, 52.52, 13.4).sicherOffen(zeit("2027-01-13T15:00")))
+
+        fun termin(vararg t: Termin) = ort("t", Kategorie.TERMIN, 52.521, 13.405).copy(termine = t.toList())
+        val stueck = Termin(zeit("2027-01-13T17:00"), zeit("2027-01-13T19:00"))
+        val spaeter = Termin(zeit("2027-01-13T20:00"), zeit("2027-01-13T23:00"), endeBekannt = false)
+        val schau = Termin(zeit("2027-01-13T10:00"), zeit("2027-01-13T18:00"))
+        assertTrue(termin(stueck).lohntJetzt(zeit("2027-01-13T16:59")))
+        assertFalse(termin(stueck).lohntJetzt(zeit("2027-01-13T17:00")))
+        assertFalse(termin(spaeter).lohntJetzt(zeit("2027-01-13T20:30")))
+        assertTrue(termin(schau).lohntJetzt(zeit("2027-01-13T17:30")))
+        assertFalse(termin(schau).lohntJetzt(zeit("2027-01-13T18:00")))
+        assertEquals("beginnt um 20 Uhr", terminText(termin(stueck, spaeter), zeit("2027-01-13T17:30")))
+        // Läuft das Stück schon, zeigt es nur noch die Karte.
+        assertEquals(1, filtern(listOf(termin(stueck)), mitte, Filter(), zeit("2027-01-13T17:30")).size)
+        assertNull(starttipp(listOf(termin(stueck)), mitte, zeit("2027-01-13T17:30")))
     }
 
     @Test fun startseiteHatFastImmerEinenVorschlag() {

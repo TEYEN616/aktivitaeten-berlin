@@ -75,13 +75,13 @@ import kotlinx.coroutines.launch
 /** [orte]: die Auswahl, aus der das Los zieht. */
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
-/** So weit darf ein erkundeter Ort weg sein, damit ihn das Rad zieht: einmal quer durch die Stadt, nicht bis Paris. */
-private const val RADIUS_GEMERKT = 35_000.0
-
+/** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. */
 private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, passt: (Ort) -> Boolean) = orte
     .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
     .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-    .sortedBy { rang(it, gemerkt) + if (it.ort.status(jetzt) == Status.OFFEN) 0.0 else VORTEIL_OFFEN }
+    .filter { it.entfernung < STADTWEIT }
+    .sortedWith(vorrang(jetzt, gemerkt))
+    .let { alle -> alle.filter { it.ort.sicherOffen(jetzt) }.ifEmpty { alle } }
 
 /** Nur Ideen, die zu Uhrzeit und Monat passen und für die es einen Ort gibt. Dazu Passendes aus den erkundeten Orten. */
 fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> {
@@ -90,11 +90,11 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
         .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie == idee.kategorie }.take(8)) }
-    val erkundet = auswahl(orte, gemerkt, hier, jetzt) { it.id in gemerkt && it.kategorie in arten }.filter { it.entfernung < RADIUS_GEMERKT }
+    val erkundet = auswahl(orte, gemerkt, hier, jetzt) { it.id in gemerkt && it.kategorie in arten }
     return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
 
-/** Selbst gewählte Arten gelten zu jeder Uhrzeit, solange nicht alles zu hat. */
+/** Die Hauptarten, für die es gerade etwas gibt. Der Rest steht nicht zur Wahl. */
 fun radArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
     HAUPTARTEN.map { s -> Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie in s.kategorien }.take(8)) }.filter { it.orte.isNotEmpty() }
 
@@ -119,7 +119,8 @@ val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 @Composable
 fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, zurueck: () -> Unit, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
-    val rad = if (gewaehlt.isEmpty()) a.rad else a.radArten.filter { it.schild in gewaehlt }
+    // Hat eine gewählte Art inzwischen zu, fällt sie heraus.
+    val rad = a.radArten.filter { it.schild in gewaehlt }.ifEmpty { a.rad }
     var felder by remember { mutableStateOf(radFuellen(rad)) }
     var dreht by remember { mutableStateOf(false) }
     var ergebnis by remember { mutableStateOf<Treffer?>(null) }
@@ -162,9 +163,8 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
         }
         if (a.hier == null) return@Column StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
         if (felder.isEmpty()) {
-            val rat = if (gewaehlt.isEmpty()) "Gerade ist nichts Passendes geladen. Schau später noch einmal vorbei." else "Davon hat gerade nichts offen. Nimm etwas dazu."
-            Text(rat, Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
-            return@Column Lustauswahl(gewaehlt) { gewaehlt = it }
+            Text("Gerade ist nichts Passendes geladen. Schau später noch einmal vorbei.", Modifier.padding(20.dp), style = MaterialTheme.typography.headlineSmall)
+            return@Column
         }
         Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         val unten = felder[radFeld(winkel.value, felder.size)]
@@ -188,18 +188,18 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
             if (fund != null) Knopf("Weg dorthin", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
             if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
         }
-        Lustauswahl(gewaehlt) { if (!dreht) { gewaehlt = it; ergebnis = null } }
+        if (a.radArten.isNotEmpty()) Lustauswahl(a.radArten.map { it.schild }, gewaehlt) { if (!dreht) { gewaehlt = it; ergebnis = null } }
     }
 }
 
 /** Was ins Glücksrad kommt, mit denselben Symbolen wie am Kompass. */
 @Composable
-private fun Lustauswahl(gewaehlt: List<Schild>, waehlen: (List<Schild>) -> Unit) {
+private fun Lustauswahl(arten: List<Schild>, gewaehlt: List<Schild>, waehlen: (List<Schild>) -> Unit) {
     val schrift = LocalContentColor.current
     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Worauf hast du Lust?", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HAUPTARTEN.forEach { s ->
+            arten.forEach { s ->
                 val an = s in gewaehlt
                 Box(
                     Modifier.size(52.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent).border(1.5.dp, schrift, CircleShape)

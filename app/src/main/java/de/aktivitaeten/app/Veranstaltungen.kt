@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.Geocoder
 import java.io.File
 import java.io.IOException
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -18,7 +19,15 @@ import org.json.JSONObject
 /** [endeBekannt] = false: [bis] ist nur geschätzt. [uhrzeit] = false: nur der Tag steht fest. */
 data class Termin(val von: LocalDateTime, val bis: LocalDateTime, val uhrzeit: Boolean = true, val endeBekannt: Boolean = true)
 
-fun Ort.naechsterTermin(jetzt: LocalDateTime) = termine.filter { it.bis > jetzt }.minByOrNull { it.von }
+/** Vorstellungen haben einen festen Beginn. Bei Ausstellungen und Märkten kann man später dazukommen. */
+private val Termin.vorstellung get() = uhrzeit && (!endeBekannt || Duration.between(von, bis) <= Duration.ofHours(5))
+
+/** Heute, noch nicht vorbei und als Vorstellung noch nicht begonnen. */
+fun Termin.lohnt(jetzt: LocalDateTime) = bis > jetzt && von.toLocalDate() <= jetzt.toLocalDate() && (von > jetzt || !vorstellung)
+
+/** Läuft schon eine Vorstellung und heute folgt noch eine, zählt die spätere. */
+fun Ort.naechsterTermin(jetzt: LocalDateTime) =
+    (termine.filter { it.lohnt(jetzt) }.ifEmpty { termine.filter { it.bis > jetzt } }).minByOrNull { it.von }
 
 private val UHR = DateTimeFormatter.ofPattern("H:mm")
 private fun uhrText(t: LocalDateTime) = (if (t.minute == 0) "${t.hour}" else UHR.format(t)) + " Uhr"

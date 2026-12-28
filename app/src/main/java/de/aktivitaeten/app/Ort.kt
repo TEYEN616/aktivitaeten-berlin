@@ -110,8 +110,17 @@ data class Ort(
         return zeitenAm(tag)?.status(jetzt) ?: Status.UNBEKANNT
     }
 
-    /** Kann man jetzt hin? Unbekannte Öffnungszeiten zählen mit, Veranstaltungen anderer Tage nicht. */
-    fun lohntJetzt(jetzt: LocalDateTime) = if (termine.isEmpty()) status(jetzt) != Status.ZU else status(jetzt) == Status.OFFEN
+    /** Kann man es jetzt vorschlagen? Unbekannte Zeiten nur zur üblichen Uhrzeit, Vorstellungen nur bis zum Beginn. */
+    fun lohntJetzt(jetzt: LocalDateTime) = if (termine.isNotEmpty()) termine.any { it.lohnt(jetzt) } else when (status(jetzt)) {
+        Status.OFFEN -> true
+        Status.ZU -> false
+        Status.UNBEKANNT -> kategorie.ueblich(jetzt)
+    }
+
+    /** Draußen gibt es meist keine Zeiten, dort gilt unbekannt als offen. */
+    fun sicherOffen(jetzt: LocalDateTime) =
+        if (termine.isNotEmpty()) termine.any { it.lohnt(jetzt) && it.uhrzeit }
+        else status(jetzt) == Status.OFFEN || status(jetzt) == Status.UNBEKANNT && kategorie in DRAUSSEN
 
     fun heuteText(tag: LocalDate): String {
         val s = saison

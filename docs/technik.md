@@ -37,6 +37,16 @@ Der große Vorschlag ist die erste passende Idee aus „Passt jetzt“ mit Ort. 
 bei laufender Tour die aktuelle Station. Die Zurück-Geste führt von jeder Seite hierher,
 aus den Ort-Details zuerst auf die Seite darunter.
 
+## Was vorgeschlagen wird
+
+Startseite, Kompass, Glücksrad und Zufallstour schlagen nichts vor, was gerade zu hat. Die Karte zeigt weiter alles.
+
+- Erst kommt sicher Offenes bis 35 km Entfernung, dann Orte mit unbekannten Zeiten, und die nur zur üblichen Uhrzeit (Café bis 17 Uhr, Bar ab 18 Uhr).
+- Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen.
+- Hat keine Bar offen, verschwindet „Bar“ auf der Startseite und am Glücksrad. Das gilt ebenso für Späti, Essen und Café.
+- Vorstellungen (bis 5 Stunden oder ohne bekanntes Ende) fallen ab Beginn heraus, Ausstellungen und Märkte erst am Ende.
+- Kinos und Theater aus OpenStreetMap haben keine Anfangszeiten, dort zählen nur die Öffnungszeiten.
+
 ## Wegführung
 
 Die Route rechnet das Handy selbst. Dafür lädt es einmal alle Fußwege rund 4 km um den gerundeten Standort (gut 1 MB) und

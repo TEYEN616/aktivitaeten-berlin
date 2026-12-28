@@ -45,6 +45,7 @@ fun weglaenge(start: Punkt, orte: List<Ort>) =
 /** Sicher offen, oder Zeiten unbekannt und die Uhrzeit üblich. Draußen zählt immer die Uhrzeit: kein dunkler Park. */
 fun geeignet(o: Ort, wann: LocalDateTime): Boolean {
     if (o.termine.isNotEmpty() || o.kategorie == Kategorie.ANDERES || o.name == OHNE_NAMEN) return false
+    if (!o.lohntJetzt(wann)) return false
     val art = if (o.kategorie == Kategorie.TISCHTENNIS) Kategorie.NATUR else o.kategorie
     // Ein Imbiss passt auch zu den Essenszeiten, ein Restaurant aber nicht mitten in der Nacht.
     val ueblich = IDEEN.any { (it.kategorie == art || art == Kategorie.IMBISS && it.kategorie == Kategorie.RESTAURANT) && it.passt(wann) }
@@ -71,7 +72,8 @@ private fun ziehen(
     val nah = orte.filter { o -> entfernung(von, o.punkt) in MINDESTABSTAND..weit && bisher.none { entfernung(it.punkt, o.punkt) < MINDESTABSTAND } }
     val (alt, neu) = wahl.shuffled(zufall).partition { s -> bisher.any { it.gehoertZu(s, gemerkt) } }
     return (neu + alt).firstNotNullOfOrNull { s ->
-        mischen(nah.filter { it.gehoertZu(s, gemerkt) }, zufall) { it.id in gemerkt }.firstOrNull { geeignet(it, ankunft(entfernung(von, it.punkt))) }
+        mischen(nah.filter { it.gehoertZu(s, gemerkt) }, zufall) { it.id in gemerkt }
+            .map { it to ankunft(entfernung(von, it.punkt)) }.sortedBy { (o, wann) -> !o.sicherOffen(wann) }.firstOrNull { (o, wann) -> geeignet(o, wann) }?.first
     }
 }
 
