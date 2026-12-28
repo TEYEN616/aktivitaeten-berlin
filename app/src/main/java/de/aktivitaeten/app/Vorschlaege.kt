@@ -61,6 +61,9 @@ fun Kategorie.ueblich(jetzt: LocalDateTime) = when (this) {
 /** Einmal quer durch die Stadt. Weiter weg hilft es nicht, dass ein Ort offen ist. */
 const val STADTWEIT = 35_000.0
 
+/** Bis hierhin zählt ein Ort für die Knöpfe Späti, Essen, Café und Bar. */
+const val NAH = 5_000.0
+
 /** Gespeicherte Orte sind erkundet und für gut befunden. So viel weiter dürfen sie weg sein als ein unbekannter Ort. */
 const val VORTEIL_ERKUNDET = 1000.0
 

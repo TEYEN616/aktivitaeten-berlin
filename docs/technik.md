@@ -43,7 +43,7 @@ Startseite, Kompass, Glücksrad und Zufallstour schlagen nichts vor, was gerade 
 
 - Erst kommt sicher Offenes bis 35 km Entfernung, dann Orte mit unbekannten Zeiten, und die nur zur üblichen Uhrzeit (Café bis 17 Uhr, Bar ab 18 Uhr).
 - Parks, Badestellen und Tischtennisplatten haben meist keine Zeiten und gelten als offen.
-- Hat keine Bar offen, verschwindet „Bar“ auf der Startseite und am Glücksrad. Das gilt ebenso für Späti, Essen und Café.
+- „Bar“ steht nur auf der Startseite und am Glücksrad, wenn es im Umkreis von 5 km etwas Passendes gibt, und führt dann auch dorthin. Das gilt ebenso für Späti, Essen und Café.
 - Vorstellungen (bis 5 Stunden oder ohne bekanntes Ende) fallen ab Beginn heraus, Ausstellungen und Märkte erst am Ende.
 - Kinos und Theater aus OpenStreetMap haben keine Anfangszeiten, dort zählen nur die Öffnungszeiten.
 

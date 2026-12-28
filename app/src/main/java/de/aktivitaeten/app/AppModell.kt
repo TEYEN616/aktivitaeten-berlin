@@ -316,7 +316,9 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     } else {
         // "Nur offene" gehört zur Karte; hier hat Offenes ohnehin Vorrang.
         val gefiltert = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
-        val moeglich = gefiltert.filter { it.ort.lohntJetzt(jetzt) }.sortedWith(vorrang(jetzt, merker))
+        val moeglich = gefiltert.filter { it.ort.lohntJetzt(jetzt) }
+            // Die Knöpfe der Startseite versprechen etwas in der Nähe.
+            .sortedWith(compareBy<Treffer> { filter.schild in HAUPTARTEN && it.entfernung > NAH }.then(vorrang(jetzt, merker)))
             // Heute keine Veranstaltung mehr: die der nächsten Tage, als "Demnächst" beschriftet.
             .ifEmpty { gefiltert.filter { filter.schild == Schild.HEUTE && it.ort.status(jetzt) == Status.UNBEKANNT } }.take(20)
         moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))

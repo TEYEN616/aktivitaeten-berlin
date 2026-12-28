@@ -448,6 +448,8 @@ class LogikTest {
         // Abends verschwindet "Café", außer ein Café hat wirklich noch offen.
         assertTrue(arten("2027-01-13T20:00", cafe, unbekannt).isEmpty())
         assertEquals(listOf("spaetes"), arten("2027-01-13T20:00", cafe, unbekannt, spaetes))
+        // Mehr als 5 km weg zählt nicht für den Knopf.
+        assertTrue(arten("2027-01-13T20:00", spaetes.copy(punkt = Punkt(52.57, 13.405))).isEmpty())
         // Ein Park ohne Zeiten gilt als offen.
         assertTrue(ort("park", Kategorie.NATUR, 52.52, 13.4).sicherOffen(zeit("2027-01-13T15:00")))
 

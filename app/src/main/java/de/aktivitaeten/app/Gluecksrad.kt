@@ -76,10 +76,10 @@ import kotlinx.coroutines.launch
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
 /** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. */
-private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, passt: (Ort) -> Boolean) = orte
+private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, weit: Double = STADTWEIT, passt: (Ort) -> Boolean) = orte
     .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
     .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-    .filter { it.entfernung < STADTWEIT }
+    .filter { it.entfernung < weit }
     .sortedWith(vorrang(jetzt, gemerkt))
     .let { alle -> alle.filter { it.ort.sicherOffen(jetzt) }.ifEmpty { alle } }
 
@@ -94,9 +94,9 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
 
-/** Die Hauptarten, für die es gerade etwas gibt. Der Rest steht nicht zur Wahl. */
+/** Die Hauptarten, für die es gerade in der Nähe etwas gibt. Der Rest steht nicht zur Wahl. */
 fun radArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
-    HAUPTARTEN.map { s -> Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie in s.kategorien }.take(8)) }.filter { it.orte.isNotEmpty() }
+    HAUPTARTEN.map { s -> Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt, NAH) { it.kategorie in s.kategorien }.take(8)) }.filter { it.orte.isNotEmpty() }
 
 private val GEHEIM = Color(0xFF3D64E6)
 
