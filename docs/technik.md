@@ -31,6 +31,11 @@ mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nut
 Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die erkundeten Orte liegen nur
 auf dem Handy und gehen beim Deinstallieren verloren.
 
+## Startseite
+
+Der große Vorschlag ist die erste passende Idee aus „Passt jetzt“ mit Ort. Gibt es keine, ist es der nächste sicher offene Ort,
+bei laufender Tour die aktuelle Station. Die Zurück-Geste führt von jeder Seite hierher.
+
 ## Wegführung
 
 Die Route rechnet das Handy selbst. Dafür lädt es einmal alle Fußwege rund 4 km um den gerundeten Standort (gut 1 MB) und

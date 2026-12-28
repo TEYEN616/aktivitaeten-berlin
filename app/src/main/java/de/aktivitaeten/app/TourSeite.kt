@@ -206,19 +206,17 @@ private fun ColumnScope.Aufgedeckt(modell: AppModell, a: Ansicht, t: Tour) {
             gezeigt = true
         }
     }
-    val tipps by produceState(emptyList<String>(), t.stelle) { value = modell.tourEmpfehlungen(t) }
+    val tipps by produceState(emptyList<String>(), t.stelle) { value = modell.ortEmpfehlungen(t.station) }
     Box(
         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
             .graphicsLayer { rotationY = drehung.value; cameraDistance = 14 * density },
     ) {
-        if (drehung.value > 90f) Rueckseite() else if (t.imKiez) Kiezkarte(modell, a, t, tipps) else Spielkarte(modell, a, t, tipps)
+        if (drehung.value > 90f) Rueckseite() else if (t.imKiez) Kiezkarte(modell, a, t, tipps) else Ortskarte(t.station, a, "${t.stelle + 1} / ${t.stationen.size}", tipps) { Knopf("Details") { modell.detail.value = t.station } }
     }
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
         Knopf(if (t.letzte) (if (ruhig) "Tour beenden" else "Geschafft, Tour beenden") else "Weiter zu Station ${t.stelle + 2}", gewaehlt = null, voll = true, klick = modell::tourWeiter)
     }
 }
-
-private val KARTE = RoundedCornerShape(20.dp)
 
 @Composable
 private fun Rueckseite() = Box(Modifier.fillMaxSize().clip(KARTE).background(Color(Schild.HEUTE.farbe)), contentAlignment = Alignment.Center) {
@@ -255,41 +253,6 @@ private fun Kiezkarte(modell: AppModell, a: Ansicht, t: Tour, tipps: List<String
             tipps.forEach { Text(it) }
             Quellen(k.quellen)
             Row(Modifier.padding(top = 6.dp)) { Knopf("Details") { modell.detail.value = o } }
-        }
-    }
-}
-
-@Composable
-private fun Spielkarte(modell: AppModell, a: Ansicht, t: Tour, tipps: List<String>) {
-    val o = t.station
-    val schild = o.kategorie.schild
-    val farbe = Color(schild.farbe)
-    val papier = Color(schild.schrift)
-    CompositionLocalProvider(LocalContentColor provides farbe, LocalSchildfarbe provides papier) {
-        Column(
-            Modifier.fillMaxSize().clip(KARTE).background(papier).verticalScroll(rememberScrollState()).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(o.kategorie.titel, style = MaterialTheme.typography.titleLarge)
-                Text("${t.stelle + 1} / ${t.stationen.size}", style = MaterialTheme.typography.titleLarge)
-            }
-            Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)).background(farbe), contentAlignment = Alignment.Center) {
-                Icon(painterResource(schild.bild), null, Modifier.size(76.dp), tint = papier)
-            }
-            Text(o.name, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineLarge)
-            val bekannt = o.status(a.jetzt) != Status.UNBEKANNT
-            Text(statusText(o, a.jetzt).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
-            if (bekannt) Text("Heute: " + o.heuteText(a.jetzt.toLocalDate()))
-            o.kueche?.let { Text("Küche: $it") }
-            if (o.draussen) Text("Plätze draußen")
-            o.adresse?.let { Text(it) }
-            if (o.id in a.gemerkt) Text("Erkundet und empfohlen")
-            o.info?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis) }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), 1.5.dp, farbe)
-            Text("Empfehlung", style = MaterialTheme.typography.titleLarge)
-            tipps.forEach { Text(it) }
-            Row(Modifier.padding(top = 10.dp)) { Knopf("Details") { modell.detail.value = o } }
         }
     }
 }

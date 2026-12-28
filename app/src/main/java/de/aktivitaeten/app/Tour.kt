@@ -121,7 +121,7 @@ fun weiter(t: Tour, orte: List<Ort>, gemerkt: Set<String>, hier: Punkt?, jetzt: 
 }
 
 /** Ein Vorschlag für den Ort selbst, dann bis zu zwei Orte nebenan. Andere Stationen der Tour verrät er nicht. */
-fun empfehlungen(o: Ort, orte: List<Ort>, tour: Tour, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<String> {
+fun empfehlungen(o: Ort, orte: List<Ort>, tour: Tour?, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<String> {
     if (o.kiez?.ruhig == true) return listOf(o.kiez.tipp)
     val hier = o.kiez?.tipp ?: when (o.kategorie) {
         Kategorie.SPAETI -> "Hol dir etwas auf die Hand und nimm es mit auf den Weg."
@@ -136,7 +136,7 @@ fun empfehlungen(o: Ort, orte: List<Ort>, tour: Tour, jetzt: LocalDateTime, geme
         Kategorie.BADEN -> "Geh ins Wasser oder halt die Füße rein."
         Kategorie.TERMIN, Kategorie.ANDERES -> "Schau dich in Ruhe um."
     }
-    val stationen = tour.stationen.map { it.id }
+    val stationen = tour?.stationen.orEmpty().map { it.id }
     val nebenan = orte.asSequence()
         .filter { it.id !in stationen && it.kategorie != o.kategorie }
         .map { it to entfernung(o.punkt, it.punkt) }

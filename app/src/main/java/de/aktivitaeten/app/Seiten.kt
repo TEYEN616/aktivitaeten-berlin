@@ -60,9 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Startseite: ein Schild mit einem Pfeil. Farbe = Art des Ortes. */
+/** Kompass: ein Schild mit einem Pfeil. Farbe = Art des Ortes. */
 @Composable
-fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zurKarte: () -> Unit, zumRad: () -> Unit, zurTour: () -> Unit) {
+fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, oeffne: (Seite) -> Unit) {
     val tour by modell.tour.collectAsStateWithLifecycle()
     val ziel = a.ziel
     var wegOffen by rememberSaveable { mutableStateOf(false) }
@@ -76,21 +76,23 @@ fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
                 },
                 Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Knopf("Karte", R.drawable.ic_karte, zurKarte)
+            Knopf("Karte", R.drawable.ic_karte) { oeffne(Seite.KARTE) }
         }
         when {
             a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
-            ziel == null -> Leer(a.filter, laden, Modifier.weight(1f))
+            ziel == null -> Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
+                Text(leerText(a.filter.schild, laden), style = MaterialTheme.typography.headlineSmall)
+            }
             else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
         }
         if (a.hier != null) FlowRow(
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Knopf("Glücksrad", R.drawable.ic_rad, zumRad)
+            Knopf("Glücksrad", R.drawable.ic_rad) { oeffne(Seite.RAD) }
             if (ziel != null) Knopf(if (a.idee != null) "Andere Idee" else "Anderer Ort", klick = modell::naechstesZiel)
             // Ausgefüllt, solange eine Tour läuft.
-            Knopf("Tour", gewaehlt = null, voll = tour != null, klick = zurTour)
+            Knopf("Tour", gewaehlt = null, voll = tour != null) { oeffne(Seite.TOUR) }
         }
         SchildLeiste(a, modell::schildWaehlen, Modifier.navigationBarsPadding())
     }
@@ -234,40 +236,22 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
     }
 }
 
-@Composable
-private fun Leer(f: Filter, laden: Ladestand, modifier: Modifier = Modifier) {
-    val rat = when {
-        f.nurOffen -> "Gerade nichts sicher geöffnet. Tippe auf „Offen“, um alle zu sehen."
-        f.schild == Schild.GEMERKT -> "Noch nichts erkundet. Öffne einen Ort, der gut war, und tippe auf „Speichern“."
-        f.schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
-        f.schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe auf der Karte oben rechts auf den Kreispfeil."
-        laden.laedt -> "Orte werden geladen …"
-        laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe auf der Karte oben rechts auf den Kreispfeil."
-        else -> "Hier in der Nähe nichts gefunden. Wähle unten ein anderes Schild."
-    }
-    Box(modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
-        Text(rat, style = MaterialTheme.typography.headlineSmall)
-    }
+fun leerText(schild: Schild, laden: Ladestand) = when {
+    schild == Schild.GEMERKT -> "Noch nichts erkundet. Öffne einen Ort, der gut war, und tippe auf „Speichern“."
+    schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
+    schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe auf der Karte oben rechts auf den Kreispfeil."
+    laden.laedt -> "Orte werden geladen …"
+    laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe auf der Karte oben rechts auf den Kreispfeil."
+    else -> "Hier in der Nähe nichts gefunden. Wähle unten etwas anderes."
 }
 
-/** Karte oder Liste. Bedient wird unten, oben bleibt alles frei. */
+/** Bedient wird unten, oben bleibt die Karte frei. */
 @Composable
-fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, zumKompass: () -> Unit) {
-    var liste by rememberSaveable { mutableStateOf(false) }
+fun KartenSeite(modell: AppModell, a: Ansicht, laden: Ladestand, zumKompass: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        when {
-            !liste -> Karte(modell, a, laden, Modifier.weight(1f).fillMaxWidth())
-            a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f).statusBarsPadding())
-            a.treffer.isEmpty() -> Leer(a.filter, laden, Modifier.weight(1f).statusBarsPadding())
-            else -> Flaeche(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.onBackground, Modifier.weight(1f)) {
-                LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-                    items(a.treffer.take(200), key = { it.ort.id }) { t -> OrtZeile(t, a.jetzt, t.ort.id in a.gemerkt) { modell.detail.value = t.ort } }
-                }
-            }
-        }
+        Karte(modell, a, laden, Modifier.weight(1f).fillMaxWidth())
         Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Knopf("Kompass", R.drawable.ic_kompass, zumKompass)
-            if (liste) Knopf("Karte", R.drawable.ic_karte) { liste = false } else Knopf("Liste", R.drawable.ic_liste) { liste = true }
             Knopf("Offen", gewaehlt = a.filter.nurOffen, klick = modell::nurOffeneUmschalten)
         }
         DatenZeile(laden)
