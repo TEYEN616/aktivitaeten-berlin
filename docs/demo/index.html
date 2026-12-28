@@ -21,6 +21,12 @@ h2 { font-size: 32px; outline: none; flex: 1 }
 h3 { font-size: 22px }
 .kopf, .text { width: min(360px, 100%); margin: 0 auto }
 .marke { display: inline-block; background: #241C00; color: #FFC400; padding: 3px 12px; border-radius: 99px; font-weight: 600; margin-top: 4px }
+.kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
+.kopf .marke { margin: 0 }
+.uhr { display: flex; gap: 8px; width: 100% }
+.uhr button { flex: 1 }
+.uhr [aria-pressed=true] { background: #241C00; color: #FFC400; border-color: #241C00 }
+.uhr button:focus-visible { outline-color: #241C00 }
 .text ul { list-style: none; padding: 0; display: grid; gap: 12px }
 .text p { font-size: 18px; margin: 16px 0 }
 
@@ -44,7 +50,7 @@ button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px }
 .gruen { background: #15803D; color: #fff; border-color: #fff }
 .orange { background: #B45309; color: #fff; border-color: #fff }
 .petrol { background: #0F766E; color: #fff; border-color: #fff }
-.vier { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
+.vier { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px }
 .vier button { background: var(--f); color: var(--s); border-color: #fff; border-radius: 14px; flex-direction: column; gap: 2px; padding: 8px 0; min-height: 76px }
 .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .vier button:focus-visible, .kasten button:focus-visible { outline-color: #fff }
@@ -87,7 +93,7 @@ svg.pfeil { display: block; fill: currentColor }
   body { grid-template-columns: 360px 360px; column-gap: 72px; align-content: center; padding: 24px }
   .handy { grid-column: 1; grid-row: 1 / span 2 }
   .kopf { align-self: end } .text { align-self: start }
-  h1 { font-size: 56px } .text li { font-size: 24px }
+  h1 { font-size: 56px; width: 100% } .kopf { margin-bottom: 8px } .text li { font-size: 24px }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
 </style>
@@ -96,12 +102,13 @@ svg.pfeil { display: block; fill: currentColor }
 <header class="kopf">
   <h1>Aktivitäten</h1>
   <p class="marke">Demo mit Beispieldaten</p>
+  <div class="uhr" role="group" aria-label="Uhrzeit in der Demo"><button data-tu="uhr:13">Mittags, 13 Uhr</button><button data-tu="uhr:20">Abends, 20 Uhr</button></div>
 </header>
 <main class="handy" aria-label="Handy mit der App"><div class="schirm" id="schirm"></div></main>
 <section class="text" aria-label="Das Konzept">
   <ul>
     <li>Einfach loslaufen statt Karten lesen: Ein Pfeil zeigt immer nur den nächsten Schritt.</li>
-    <li>Jede Art von Ort hat ihre eigene Farbe.</li>
+    <li>Jede Art von Ort hat ihre eigene Farbe, und vorgeschlagen wird nur, was gerade offen hat.</li>
     <li>Keine Idee? Das Glücksrad oder eine geheime Tour entscheidet für dich.</li>
   </ul>
   <p>Alle Orte sind erfunden.<br>Diese Seite fragt keinen Standort ab.</p>
@@ -133,25 +140,32 @@ const ARTEN = {
   gemerkt: { titel: 'Erkundet', idee: 'Schon erkundet', f: '#0A6B49', s: '#E2FFF2', tipp: 'Setz dich kurz hin und schau dich um.' },
 }
 const VIER = ['spaeti', 'essen', 'cafe', 'bar']
-// Alles erfunden. x und y liegen auf der Fantasiekarte (312 x 440).
+// Alles erfunden. x und y liegen auf der Fantasiekarte (312 x 440), bis über 24 heißt nach Mitternacht.
 const ORTE = {
-  imbiss: { art: 'essen', name: 'Beispielimbiss', m: 120, x: 180, y: 357, str: 'Beispielstraße 7', zeit: '11 bis 23 Uhr' },
-  cafe1: { art: 'cafe', name: 'Beispielcafé', m: 230, x: 250, y: 366, str: 'Musterweg 3', zeit: '9 bis 22 Uhr', erkundet: true },
-  spaeti1: { art: 'spaeti', name: 'Beispielspäti', m: 340, x: 172, y: 262, str: 'Musterweg 12', zeit: '10 bis 2 Uhr' },
-  bar1: { art: 'bar', name: 'Beispielbar', m: 350, x: 252, y: 292, str: 'Beispielstraße 1', zeit: '18 bis 2 Uhr', erkundet: true },
-  spaeti2: { art: 'spaeti', name: 'Musterspäti', m: 500, x: 52, y: 236, str: 'Probeallee 5', zeit: '12 bis 24 Uhr', erkundet: true },
-  cafe2: { art: 'cafe', name: 'Mustercafé', m: 650, x: 194, y: 152, str: 'Probeallee 20', zeit: '8 bis 21 Uhr' },
-  bar2: { art: 'bar', name: 'Musterbar', m: 800, x: 268, y: 112, str: 'Demogasse 2', zeit: '19 bis 3 Uhr' },
-  pizzeria: { art: 'essen', name: 'Musterpizzeria', m: 900, x: 58, y: 62, str: 'Demogasse 9', zeit: '17 bis 23 Uhr' },
-  cafe3: { art: 'cafe', name: 'Probecafé', m: 320, x: 62, y: 322, str: 'Probeallee 1', zeit: '9 bis 17 Uhr', zu: true },
-  platz: { art: 'gemerkt', name: 'Beispielplatz', m: 600, x: 112, y: 164, str: 'Musterweg 30', zeit: 'immer offen', erkundet: true },
+  imbiss: { art: 'essen', name: 'Beispielimbiss', m: 120, x: 180, y: 357, str: 'Beispielstraße 7', von: 11, bis: 23 },
+  cafe1: { art: 'cafe', name: 'Beispielcafé', m: 230, x: 250, y: 366, str: 'Musterweg 3', von: 9, bis: 18, erkundet: true },
+  spaeti1: { art: 'spaeti', name: 'Beispielspäti', m: 340, x: 172, y: 262, str: 'Musterweg 12', von: 10, bis: 26 },
+  bar1: { art: 'bar', name: 'Beispielbar', m: 350, x: 252, y: 292, str: 'Beispielstraße 1', von: 18, bis: 26, erkundet: true },
+  spaeti2: { art: 'spaeti', name: 'Musterspäti', m: 500, x: 52, y: 236, str: 'Probeallee 5', von: 12, bis: 24, erkundet: true },
+  cafe2: { art: 'cafe', name: 'Mustercafé', m: 650, x: 194, y: 152, str: 'Probeallee 20', von: 8, bis: 19 },
+  bar2: { art: 'bar', name: 'Musterbar', m: 800, x: 268, y: 112, str: 'Demogasse 2', von: 19, bis: 27 },
+  pizzeria: { art: 'essen', name: 'Musterpizzeria', m: 900, x: 58, y: 62, str: 'Demogasse 9', von: 17, bis: 23 },
+  cafe3: { art: 'cafe', name: 'Probecafé', m: 320, x: 62, y: 322, str: 'Probeallee 1', von: 9, bis: 17 },
+  platz: { art: 'gemerkt', name: 'Beispielplatz', m: 600, x: 112, y: 164, str: 'Musterweg 30', von: 0, bis: 24, erkundet: true },
 }
-const TOURZIEL = 'cafe2'
-const offene = art => Object.keys(ORTE).filter(id => ORTE[id].art === art && !ORTE[id].zu)
+// Je Uhrzeit: der Vorschlag der Startseite und das geheime Ziel der Tour
+const ZEITEN = { 13: { tipp: 'imbiss', tour: 'cafe2' }, 20: { tipp: 'bar1', tour: 'bar2' } }
+let uhr = 20
+const offen = o => o.von <= uhr && uhr < o.bis
+const zeiten = o => o.bis - o.von === 24 ? 'immer offen' : `${o.von} bis ${o.bis > 24 ? o.bis - 24 : o.bis} Uhr`
+const idee = art => art === 'essen' && uhr < 17 ? 'Mittag essen' : ARTEN[art].idee
+const offene = art => Object.keys(ORTE).filter(id => ORTE[id].art === art && offen(ORTE[id]))
+/** Arten ohne offenen Ort verschwinden. */
+const offeneArten = () => VIER.filter(a => offene(a).length)
 const farben = art => `--f:${ARTEN[art].f};--s:${ARTEN[art].s}`
-const status = o => (o.erkundet ? 'erkundet, ' : '') + (o.zu ? 'jetzt geschlossen' : 'jetzt geöffnet')
+const status = o => (o.erkundet ? 'erkundet, ' : '') + (offen(o) ? 'jetzt geöffnet' : 'jetzt geschlossen')
 const gross = t => t[0].toUpperCase() + t.slice(1)
-const aufDemWeg = id => Object.keys(ORTE).filter(x => x !== id && !ORTE[x].zu && ORTE[x].m < ORTE[id].m).slice(0, 3)
+const aufDemWeg = id => Object.keys(ORTE).filter(x => x !== id && offen(ORTE[x]) && ORTE[x].m < ORTE[id].m).slice(0, 3)
 
 /** Drei Schritte, zusammen genau die Entfernung des Ortes. */
 function schritte(id) {
@@ -171,7 +185,7 @@ const pfeil = seite => `<svg class="pfeil" viewBox="0 0 200 200" aria-hidden="tr
 const kopf = (titel, rechts = '') => `<div class="zeile oben"><button class="rund" data-tu="zurueck" aria-label="Zurück">‹</button><h2 tabindex="-1">${titel}</h2>${rechts}</div>`
 const knopf = (text, ziel, bild, klasse = '') => `<button class="${klasse}" data-geh="${ziel}">${bild ? icon(bild) : ''}${text}</button>`
 
-let schritt = 0, dreht = false, winkel = 0, fund = null, lust = new Set(), filter = 'alle', nurOffen = false, letztes = 'bar1'
+let schritt = 0, dreht = false, winkel = 0, fund = null, lust = new Set(), filter = 'alle', nurOffen = false, letztes = ZEITEN[uhr].tipp
 
 function unterwegs(id, geheim) {
   const o = ORTE[id], alle = schritte(id), s = alle[schritt]
@@ -184,7 +198,7 @@ const lauf = '<button class="demo" data-tu="laufen">Demo: ein Stück laufen</but
 
 function felder(geheim) {
   if (geheim) return Array.from({ length: 8 }, (_, i) => ({ f: i % 2 ? '#0F2F96' : '#1743D1', s: '#fff' }))
-  const arten = lust.size ? VIER.filter(a => lust.has(a)) : VIER
+  const arten = offeneArten().filter(a => !lust.size || lust.has(a))
   return Array.from({ length: 8 }, (_, i) => {
     const art = arten[i % arten.length], orte = offene(art)
     return { ...ARTEN[art], art, id: orte[Math.floor(i / arten.length) % orte.length] }
@@ -200,16 +214,16 @@ function rad(geheim) {
 }
 
 const SEITEN = {
-  start: () => ({ titel: 'Startseite', html: `
+  start: () => { const id = ZEITEN[uhr].tipp, o = ORTE[id]; return { titel: 'Startseite', html: `
     <div class="zeile oben"><h2 tabindex="-1">Wohin jetzt?</h2><button class="rund avatar" data-geh="profil" aria-label="Profil (Entwurf)">A</button></div>
-    <div class="kasten fuell" style="${farben('bar')}"><p class="klein">Passt jetzt</p>${pfeil()}
-      <p class="gross" style="font-size:36px;margin-top:48px">In eine Bar</p><p style="font-size:23px">Beispielbar</p><p class="klein">350 m, jetzt geöffnet</p>
-      ${knopf('Loslaufen', 'kompass/bar1', '', 'los gruen')}</div>
+    <div class="kasten fuell" style="${farben(o.art)}"><p class="klein">Passt jetzt</p>${pfeil()}
+      <p class="gross" style="font-size:36px;margin-top:48px">${idee(o.art)}</p><p style="font-size:23px">${o.name}</p><p class="klein">${o.m} m, jetzt geöffnet</p>
+      ${knopf('Loslaufen', 'kompass/' + id, '', 'los gruen')}</div>
     <p class="klein">Oder lieber</p>
-    <div class="vier" style="margin-top:-8px">${VIER.map(a => `<button style="${farben(a)}" data-geh="kompass/${offene(a)[0]}">${icon(a)}${ARTEN[a].titel}</button>`).join('')}</div>
+    <div class="vier" style="margin-top:-8px">${offeneArten().map(a => `<button style="${farben(a)}" data-geh="kompass/${offene(a)[0]}">${icon(a)}${ARTEN[a].titel}</button>`).join('')}</div>
     <p class="klein">Überrasch mich</p>
     <div class="zwei" style="margin-top:-8px">${knopf('Glücksrad', 'rad', 'rad', 'orange')}${knopf('Tour', 'tour', '', 'petrol')}</div>
-    ${knopf('Karte', 'karte', 'karte', 'breit')}` }),
+    ${knopf('Karte', 'karte', 'karte', 'breit')}` } },
 
   kompass: id => {
     const o = ORTE[id], a = ARTEN[o.art], n = aufDemWeg(id).length, da = !schritte(id)[schritt]
@@ -221,7 +235,7 @@ const SEITEN = {
       ${da ? knopf('Fertig', 'start', '', 'breit') : `<p class="klein">Noch ${schritte(id)[schritt].rest} m zu Fuß. Halte das Handy flach.</p>${lauf}`}
       <div class="zeile">${n && !da ? knopf(n === 1 ? '1 Ort auf dem Weg' : n + ' Orte auf dem Weg', 'weg/' + id) : ''}
         ${anderer ? `<button data-ersatz="kompass/${anderer}">Anderer Ort</button>` : ''}</div>
-      <nav class="leiste unten" aria-label="Arten">${VIER.map(x => `<button aria-label="${ARTEN[x].titel}" ${x === o.art ? 'aria-current="true"' : ''} data-ersatz="kompass/${offene(x)[0]}">${icon(x)}</button>`).join('')}
+      <nav class="leiste unten" aria-label="Arten">${offeneArten().map(x => `<button aria-label="${ARTEN[x].titel}" ${x === o.art ? 'aria-current="true"' : ''} data-ersatz="kompass/${offene(x)[0]}">${icon(x)}</button>`).join('')}
         <button aria-label="Glücksrad" data-geh="rad">${icon('rad')}</button></nav>` }
   },
 
@@ -231,14 +245,14 @@ const SEITEN = {
   rad: () => {
     const o = !dreht && fund && ORTE[fund]
     return { titel: 'Glücksrad', html: `${kopf('Glücksrad')}${rad()}
-      <div style="min-height:132px">${o ? `<p class="gross" style="font-size:28px">${ARTEN[o.art].idee}</p><button class="name" data-geh="ort/${fund}">${o.name}</button><p>${o.m} m, ${status(o)}</p>` : '<p class="gross" style="font-size:28px">Mal sehen …</p>'}</div>
+      <div style="min-height:132px">${o ? `<p class="gross" style="font-size:28px">${idee(o.art)}</p><button class="name" data-geh="ort/${fund}">${o.name}</button><p>${o.m} m, ${status(o)}</p>` : '<p class="gross" style="font-size:28px">Mal sehen …</p>'}</div>
       ${o ? knopf('Weg dorthin', 'kompass/' + fund, 'kompass', 'gruen breit') : ''}
       <div class="unten"><p class="klein" style="margin-bottom:6px">Worauf hast du Lust?</p>
-      <div class="zeile" style="gap:6px;flex-wrap:nowrap">${VIER.map(a => `<button style="flex:1;padding:4px 0" aria-pressed="${lust.has(a)}" data-tu="lust:${a}">${ARTEN[a].titel}</button>`).join('')}</div></div>` }
+      <div class="zeile" style="gap:6px;flex-wrap:nowrap">${offeneArten().map(a => `<button style="flex:1;padding:4px 0" aria-pressed="${lust.has(a)}" data-tu="lust:${a}">${ARTEN[a].titel}</button>`).join('')}</div></div>` }
   },
 
   karte: () => {
-    const sichtbar = Object.keys(ORTE).filter(id => (filter === 'alle' || ORTE[id].art === filter) && !(nurOffen && ORTE[id].zu))
+    const sichtbar = Object.keys(ORTE).filter(id => (filter === 'alle' || ORTE[id].art === filter) && (!nurOffen || offen(ORTE[id])))
     return { titel: 'Karte', html: `${kopf('Karte', knopf('Kompass', 'kompass/' + letztes, 'kompass'))}
     <div class="karte"><svg viewBox="0 24 312 416" aria-hidden="true"><rect width="312" height="440" fill="#EDEFE6"/>
       <path d="M0 176L92 120L150 196L88 250L0 232z M206 178L312 150V252L226 240z" fill="#C5DFA9"/><path d="M-10 20C90 60 150 -10 330 60" fill="none" stroke="#9CCBE4" stroke-width="30"/>
@@ -256,13 +270,13 @@ const SEITEN = {
     <button class="petrol breit unten" data-tu="drehen">${icon('rad')}Drehen</button>` }),
 
   unterwegs: () => {
-    const s = schritte(TOURZIEL)[schritt]
-    return { titel: 'Tour, unterwegs', farbe: '#1743D1', html: `${kopf('Station 1 von 1')}${unterwegs(TOURZIEL, true)}
+    const s = schritte(ZEITEN[uhr].tour)[schritt]
+    return { titel: 'Tour, unterwegs', farbe: '#1743D1', html: `${kopf('Station 1 von 1')}${unterwegs(ZEITEN[uhr].tour, true)}
       <p>${s ? `Ziel geheim, noch ${s.rest} m bis zum Ende der Tour.` : 'Deine Karte liegt bereit.'}</p>
       ${s ? lauf : knopf('Karte aufdecken', 'station', '', 'breit')}<button class="unten" data-geh="start">Tour beenden</button>` }
   },
 
-  station: () => ({ titel: 'Tour, Station erreicht', html: `${kopf('Station 1 von 1')}<div class="umdrehen">${spielkarte(TOURZIEL, '1 / 1')}</div>${knopf('Geschafft, Tour beenden', 'start', '', 'petrol breit unten')}` }),
+  station: () => ({ titel: 'Tour, Station erreicht', html: `${kopf('Station 1 von 1')}<div class="umdrehen">${spielkarte(ZEITEN[uhr].tour, '1 / 1')}</div>${knopf('Geschafft, Tour beenden', 'start', '', 'petrol breit unten')}` }),
 
   profil: () => ({ titel: 'Profil, Entwurf', html: `${kopf('Profil', '<span class="entwurf">Entwurf</span>')}
     <div class="zeile"><span class="avatar" aria-hidden="true" style="width:72px;height:72px;border-radius:50%;border:1.5px solid #fff;display:grid;place-items:center;font-size:34px;font-weight:600">A</span><span class="gross fuell" style="font-size:30px">Alex</span><button data-tu="entwurf">Bearbeiten</button></div>
@@ -274,7 +288,7 @@ const SEITEN = {
 function spielkarte(id, zahl) {
   const o = ORTE[id], a = ARTEN[o.art]
   return `<div class="spielkarte" style="${farben(o.art)}"><div class="zeile"><span class="fuell">${a.titel}</span><span>${zahl || o.m + ' m'}</span></div>
-    <div class="bild">${icon(o.art)}</div><h3 style="font-size:30px">${o.name}</h3><p>${gross(status(o))}<br>Heute: ${o.zeit}<br>${o.str}</p><hr><h3>Empfehlung</h3><p>${a.tipp}</p></div>`
+    <div class="bild">${icon(o.art)}</div><h3 style="font-size:30px">${o.name}</h3><p>${gross(status(o))}<br>Heute: ${zeiten(o)}<br>${o.str}</p><hr><h3>Empfehlung</h3><p>${a.tipp}</p></div>`
 }
 
 const schirm = document.getElementById('schirm')
@@ -300,7 +314,7 @@ function zeichnen(neu) {
 function angekommen(frisch) {
   schritt = 0; dreht = false; lauf_nr++
   zeichnen(true)
-  if (frisch && adresse()[0] === 'rad') drehen()
+  if ((frisch || !fund) && adresse()[0] === 'rad') drehen()
 }
 function gehe(ziel, ersatz) {
   const tiefe = history.state?.tiefe || 0
@@ -326,17 +340,19 @@ function drehen() {
     if (geheim) return gehe('unterwegs')
     fund = ziel
     zeichnen()
-    sage(`${ARTEN[ORTE[ziel].art].idee}: ${ORTE[ziel].name}, ${ORTE[ziel].m} m`)
+    sage(`${idee(ORTE[ziel].art)}: ${ORTE[ziel].name}, ${ORTE[ziel].m} m`)
   }, ruhig() ? 0 : 2500)
 }
 
+const uhrZeigen = () => document.querySelectorAll('[data-tu^=uhr]').forEach(k => k.setAttribute('aria-pressed', k.dataset.tu === 'uhr:' + uhr))
 const TUN = {
   zurueck: () => history.state?.tiefe ? history.back() : gehe('start', true),
-  neustart: () => { fund = null; lust.clear(); filter = 'alle'; nurOffen = false; letztes = 'bar1'; gehe('start') },
+  neustart: () => { fund = null; lust.clear(); filter = 'alle'; nurOffen = false; letztes = ZEITEN[uhr].tipp; gehe('start', adresse()[0] === 'start') },
+  uhr: h => { uhr = +h; uhrZeigen(); TUN.neustart(); document.querySelector(`[data-tu="uhr:${h}"]`).focus({ preventScroll: true }); sage(`Es ist ${h} Uhr. Vorschlag: ${ORTE[ZEITEN[uhr].tipp].name}`) },
   laufen: () => {
     schritt++
     zeichnen()
-    const [seite, id] = adresse(), s = schritte(id || TOURZIEL)[schritt]
+    const [seite, id] = adresse(), s = schritte(id || ZEITEN[uhr].tour)[schritt]
     if (!s) schirm.querySelector('.breit').focus({ preventScroll: true })
     sage(!s ? 'Du bist da' : `${s.m} Meter, ${s.seite ? s.seite + ' abbiegen' : 'geradeaus'}`)
   },
@@ -355,7 +371,7 @@ document.addEventListener('click', e => {
   else if (tu) { const [was, wert] = tu.split(':'); TUN[was](wert) }
 })
 addEventListener('popstate', () => angekommen(false))
-schritt = 0
+uhrZeigen()
 zeichnen()
 if (adresse()[0] === 'rad') drehen()
 </script>
