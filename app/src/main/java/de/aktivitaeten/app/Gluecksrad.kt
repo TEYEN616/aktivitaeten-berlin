@@ -131,7 +131,7 @@ fun radZiel(winkel: Float, feld: Int, anzahl: Int, versatz: Float, rechtsherum: 
 val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 
 @Composable
-fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
+fun RadSeite(a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     // Hat eine gewählte Art inzwischen zu, fällt sie heraus.
     val zurWahl = a.artenJetzt.filter { it.schild != Schild.NATUR } + a.rad.filter { it.schild == Schild.GEMERKT }
@@ -175,7 +175,7 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
         Text("Glücksrad", Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), style = MaterialTheme.typography.headlineLarge)
         if (a.hier == null) return@Column StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
         if (felder.isEmpty()) {
-            Text("Gerade hat nichts Passendes offen. Schau später noch einmal vorbei.", Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
+            Text(if (a.umkreis.aktiv) leerText(Schild.JETZT, laden, a) + if (laden.laedt || laden.stadtLaedt) "" else " Ändern kannst du ihn auf der Karte." else "Gerade hat nichts Passendes offen. Schau später noch einmal vorbei.", Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
         } else {
             Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
             val unten = felder[radFeld(winkel.value, felder.size)]
@@ -201,10 +201,12 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
             }
         }
         // Geschlossenes bleibt grau sichtbar, sonst wirkt es wie gelöscht.
-        val zu = a.arten.map { it.schild } - zurWahl.map { it.schild }.toSet() - Schild.NATUR - Schild.GEMERKT
+        val zu = (a.leiste - zurWahl.map { it.schild }.toSet() - Schild.NATUR - Schild.GEMERKT).associateWith { s ->
+            if (a.arten.none { it.schild == s }) "nicht im Umkreis" else if (s == Schild.HEUTE || s == Schild.BADEN) "gerade nicht" else "hat zu"
+        }
         if (zurWahl.isNotEmpty() || zu.isNotEmpty()) {
-            Text("Was soll aufs Rad?", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
-            Artenzeile(zurWahl.map { it.schild } + zu, { it in gewaehlt && it !in zu }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp), zu = zu) { s ->
+            Text("Was soll aufs Rad?" + if (a.umkreis.aktiv) " (${a.umkreis.text})" else "", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+            Artenzeile(zurWahl.map { it.schild } + zu.keys, { it in gewaehlt && it !in zu }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp), zu = zu) { s ->
                 if (!dreht) { gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s; ergebnis = null }
             }
         }

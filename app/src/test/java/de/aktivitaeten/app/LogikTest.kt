@@ -537,6 +537,75 @@ class LogikTest {
         assertNull(da("nie", Kategorie.BAR, "Mo-Su off").oeffnet(nachts))
     }
 
+    private val ring = ringLesen(File("src/main/assets/ringbahn.txt").readText())
+
+    @Test fun ringTrenntInnenUndAussen() {
+        fun drin(lat: Double, lon: Double) = Umkreis(ring = true).enthaelt(Punkt(lat, lon), mitte, ring)
+        // Knapp innerhalb und knapp außerhalb: beide Seiten der Bahnhöfe Ostkreuz und Westkreuz.
+        assertTrue(drin(52.5030, 13.4660))
+        assertFalse(drin(52.5030, 13.4720))
+        assertTrue(drin(52.5012, 13.2870))
+        assertFalse(drin(52.5012, 13.2790))
+        // Tempelhofer Feld liegt drin, Treptower Park und Olympiastadion nicht.
+        assertTrue(drin(52.4730, 13.4030))
+        assertFalse(drin(52.4862, 13.4717))
+        assertFalse(drin(52.5147, 13.2395))
+    }
+
+    @Test fun flaecheEndetAmRing() {
+        val alex = Punkt(52.5219, 13.4132)
+        assertTrue(flaeche(Umkreis(), alex, ring).isEmpty())
+        assertEquals(ring, flaeche(Umkreis(ring = true), alex, ring))
+        flaeche(Umkreis(5), alex, ring).forEach { assertEquals(5000.0, entfernung(alex, it), 25.0) }
+        // 1 km um den Alexanderplatz berührt den Ring nicht, 5 km schon.
+        assertEquals(1000.0, flaeche(Umkreis(1, true), alex, ring).maxOf { entfernung(alex, it) }, 5.0)
+        val rest = flaeche(Umkreis(5, true), alex, ring)
+        assertTrue(rest.all { entfernung(alex, it) < 5005 })
+        // Der Ring ist im Nordosten näher als 5 km: Dort liegt der Rand auf der Ringlinie.
+        assertTrue(rest.any { it in ring })
+        // Olympiastadion: 1 km reicht nicht hinein, 5 km schon.
+        val stadion = Punkt(52.5147, 13.2395)
+        assertTrue(flaeche(Umkreis(1, true), stadion, ring).isEmpty())
+        assertTrue(flaeche(Umkreis(5, true), stadion, ring).isNotEmpty())
+        // Treptower Park liegt in einer Einbuchtung des Rings.
+        val treptow = Punkt(52.4862, 13.4717)
+        assertTrue(flaeche(Umkreis(5, true), treptow, ring).isNotEmpty())
+        assertEquals(listOf("", "5 km", "5 km, Ring", "Ganzer Ring"), listOf(Umkreis(), Umkreis(5), Umkreis(5, true), Umkreis(ring = true)).map { it.text })
+    }
+
+    @Test fun umkreisGiltFuerKarteAlleUndRad() {
+        val abends = zeit("2027-01-13T20:00")
+        val stadion = Punkt(52.5147, 13.2395)
+        val orte = listOf(
+            ort("barAussen", Kategorie.BAR, 52.5150, 13.2450, "Mo-Su 18:00-02:00"),
+            ort("barRing", Kategorie.BAR, 52.5060, 13.3000, "Mo-Su 18:00-02:00"),
+            ort("bahnAussen", Kategorie.EIS, 52.5160, 13.2400, "Mo-Su 10:00-22:00"),
+        )
+        val stadt = listOf(ort("kinoRing", Kategorie.KULTUR, 52.5050, 13.3300, "Mo-Su 10:00-23:00"))
+        fun a(u: Umkreis, art: Schild = Schild.JETZT) = rechnen(Bestand(orte, orte.take(2), stadt, u), ring, stadion, Filter(art), Zielwahl(), abends)
+        fun Ansicht.ids() = treffer.map { it.ort.id }.toSet()
+
+        // Ohne Auswahl bleibt alles wie vorher, auch ohne die Orte der ganzen Stadt.
+        assertEquals(setOf("barAussen", "barRing", "bahnAussen"), a(Umkreis()).ids())
+        assertEquals(a(Umkreis()).arten.map { it.schild }, a(Umkreis()).leiste)
+
+        val imRing = a(Umkreis(ring = true))
+        assertEquals(setOf("barRing", "kinoRing"), imRing.ids())
+        assertEquals(setOf("barRing", "kinoRing"), (imRing.rad + imRing.arten + imRing.artenJetzt).flatMap { it.orte }.map { it.ort.id }.toSet())
+        // Eislaufen gibt es nur außerhalb: Es bleibt in der Leiste, aber ohne Vorschlag.
+        assertTrue(Schild.EIS in imRing.leiste && imRing.arten.none { it.schild == Schild.EIS })
+        assertNull(a(Umkreis(ring = true), Schild.EIS).ziel)
+
+        assertEquals(setOf("barRing"), a(Umkreis(5, true)).ids())
+        assertEquals(setOf("barAussen", "bahnAussen"), a(Umkreis(1)).ids())
+        val fern = a(Umkreis(1, true))
+        assertTrue(fern.ringFern && fern.ids().isEmpty() && fern.ziel == null && fern.rad.isEmpty())
+        assertFalse(imRing.ringFern)
+        // Die Tour bleibt unverändert.
+        assertEquals(a(Umkreis()).tourArten, fern.tourArten)
+        assertEquals(a(Umkreis()).tourArten, imRing.tourArten)
+    }
+
     @Test fun saunenFehlen() {
         fun osm(art: String) = """{"features":[{"geometry":{"type":"Point","coordinates":[13.4,52.5]},"properties":{"osm_type":"N","osm_id":1,"name":"X","leisure":"$art"}}]}"""
         assertTrue(osmLesen(osm("sauna")).isEmpty())

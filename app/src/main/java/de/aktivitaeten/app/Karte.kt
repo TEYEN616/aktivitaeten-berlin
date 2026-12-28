@@ -48,10 +48,13 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.fillOpacity
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
@@ -69,6 +72,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 
 private val BERLIN = LatLng(52.52, 13.405)
 
@@ -150,6 +154,20 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, modifie
         }
     }
 
+    LaunchedEffect(stil, a.flaeche) {
+        val rand = a.flaeche.map { Point.fromLngLat(it.lon, it.lat) }
+        stil?.getSourceAs<GeoJsonSource>("umkreis")
+            ?.setGeoJson(FeatureCollection.fromFeatures(if (rand.isEmpty()) emptyList() else listOf(Feature.fromGeometry(Polygon.fromLngLats(listOf(rand + rand.first()))))))
+        // Nur nach einer neuen Auswahl, sonst spränge die Karte beim Laufen und beim Wechsel der Reiter.
+        val k = karte
+        if (stil == null || k == null || a.hier == null || modell.umkreisImBild == a.umkreis) return@LaunchedEffect
+        modell.umkreisImBild = a.umkreis
+        if (rand.isNotEmpty()) {
+            val rahmen = LatLngBounds.Builder().includes(a.flaeche.map { LatLng(it.lat, it.lon) }).build()
+            k.animateCamera(CameraUpdateFactory.newLatLngBounds(rahmen, (20 * context.resources.displayMetrics.density).toInt()))
+        }
+    }
+
     // Eigene Orte liegen oft weit weg: Nach der Auswahl soll wenigstens der nächste zu sehen sein.
     LaunchedEffect(stil, a.filter.schild) {
         val k = karte
@@ -177,7 +195,7 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, modifie
             onClick = { if (!laden.laedt) modell.aktualisieren(vonHand = true) },
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
         ) {
-            if (laden.laedt) CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = "Orte werden geladen" }, LocalContentColor.current, 2.dp)
+            if (laden.laedt || laden.stadtLaedt) CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = "Orte werden geladen" }, LocalContentColor.current, 2.dp)
             else Icon(painterResource(R.drawable.ic_neu_laden), "Orte aktualisieren")
         }
         a.hier?.let { hier ->
@@ -209,10 +227,12 @@ private fun marke(context: Context, art: Schild, rand: Int): Bitmap {
 }
 
 private fun ebenen(s: Style, dunkel: Boolean, context: Context) {
+    s.addSource(GeoJsonSource("umkreis"))
     s.addSource(GeoJsonSource("orte"))
     s.addSource(GeoJsonSource("ich"))
     val rand = if (dunkel) "#0E1922" else "#FFFFFF"
     Schild.entries.forEach { s.addImage(it.name, marke(context, it, rand.toColorInt())) }
+    s.addLayer(FillLayer("umkreis-flaeche", "umkreis").withProperties(fillColor("#1A73E8"), fillOpacity(if (dunkel) 0.35f else 0.22f)))
     s.addLayer(
         SymbolLayer("orte-punkte", "orte").withProperties(
             iconImage(Expression.get("art")),
