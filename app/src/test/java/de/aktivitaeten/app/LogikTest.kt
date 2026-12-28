@@ -133,10 +133,11 @@ class LogikTest {
         )
         fun bar(o: List<Ort>) = vorschlaege(o, mitte, zeit("2026-11-18T21:00")).first { it.idee.kategorie == Kategorie.BAR }.ort?.id
         assertEquals("offen", bar(orte))
-        // Sicher Offenes geht vor, auch wenn es weiter weg ist, bei Bars aber höchstens 5 km.
+        // Sicher Offenes geht vor, auch wenn es weiter weg ist. Bars über 5 km kommen erst, wenn keine nähere passt.
         assertEquals("offen", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.56, 13.405)) else it }))
         assertEquals("nah", bar(orte.map { if (it.id == "offen") it.copy(punkt = Punkt(52.58, 13.405)) else it }))
         assertEquals("nah", bar(orte.filter { it.id != "offen" }))
+        assertEquals("offen", bar(orte.filter { it.id == "offen" }.map { it.copy(punkt = Punkt(52.58, 13.405)) }))
     }
 
     @Test fun erkundetesHatVorrang() {
@@ -448,8 +449,8 @@ class LogikTest {
         // Abends verschwindet "Café", außer ein Café hat wirklich noch offen.
         assertTrue(arten("2027-01-13T20:00", cafe, unbekannt).isEmpty())
         assertEquals(listOf("spaetes"), arten("2027-01-13T20:00", cafe, unbekannt, spaetes))
-        // Mehr als 5 km weg zählt nicht für den Knopf.
-        assertTrue(arten("2027-01-13T20:00", spaetes.copy(punkt = Punkt(52.57, 13.405))).isEmpty())
+        // Mehr als 5 km weg zählt nur, wenn nichts Näheres offen hat.
+        assertEquals(listOf("spaetes"), arten("2027-01-13T20:00", cafe, spaetes.copy(punkt = Punkt(52.57, 13.405))))
         // Ein Park ohne Zeiten gilt als offen.
         assertTrue(ort("park", Kategorie.NATUR, 52.52, 13.4).sicherOffen(zeit("2027-01-13T15:00")))
 
@@ -490,27 +491,56 @@ class LogikTest {
         val da = sichtbar(fremd + frei, listOf(meins, weit))
         assertEquals(listOf(meins.copy(zeiten = "24/7"), weit) + frei, da)
         val jetzt = zeit("2027-01-13T14:00")
-        assertEquals(listOf(Schild.BAR, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
-        // Das Café ist 11 km weg: auf der Karte ja, als Vorschlag nein.
+        assertEquals(listOf(Schild.BAR, Schild.CAFE, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
+        // Das Café ist 11 km weg und zählt nur, solange es kein nahes gibt.
         assertTrue("weit" in filtern(da, mitte, Filter(Schild.CAFE), jetzt).map { it.ort.id })
-        assertTrue(passtJetzt(da, mitte, jetzt).none { it.second.id == "weit" })
-        // Nur am Rad zählt es doch, solange es kein nahes gibt.
-        fun amRad(o: List<Ort>) = (radfelder(o, setOf("weit"), mitte, jetzt) + artenJetzt(o, setOf("weit"), mitte, jetzt, weit = true)).filter { it.schild == Schild.CAFE }
+        assertTrue(passtJetzt(da, mitte, jetzt).any { it.second.id == "weit" })
+        fun amRad(o: List<Ort>) = (radfelder(o, setOf("weit"), mitte, jetzt) + artenJetzt(o, setOf("weit"), mitte, jetzt)).filter { it.schild == Schild.CAFE }
         assertEquals(listOf(listOf("weit"), listOf("weit")), amRad(da).map { f -> f.orte.map { it.ort.id } })
         assertTrue(amRad(da + ort("nah", Kategorie.CAFE, 52.521, 13.405, "24/7")).all { f -> f.orte.map { it.ort.id } == listOf("nah") })
-        assertTrue(artenJetzt(da, setOf("weit"), mitte, jetzt).none { it.schild == Schild.CAFE })
-        assertTrue(passtJetzt(listOf(weit), mitte, jetzt).isEmpty())
         // Parks sind am Rad nicht gewünscht, auf der Karte schon.
         assertFalse(Schild.NATUR in radfelder(da, emptySet(), mitte, jetzt).map { it.schild })
-        // „Alle“ wechselt jedes Mal die Art, bleibt aber bei der einzigen, die es gibt.
+        // „Alle“ bleibt bei der einzigen Art, wenn es nur eine gibt.
         val arten = artenJetzt(da, emptySet(), mitte, jetzt)
-        var art: Schild? = null
-        val gezogen = (1..60).map { val neu = andereArt(arten, art, kotlin.random.Random(it)); assertTrue(neu != art); art = neu; neu }
-        assertEquals(arten.map { it.schild }.toSet(), gezogen.toSet())
-        assertEquals(arten[0].schild, andereArt(arten.take(1), arten[0].schild))
-        assertNull(andereArt(emptyList(), Schild.BAR))
+        assertEquals(arten[0].schild, andereArt(arten.take(1), listOf(arten[0].schild)))
+        assertNull(andereArt(emptyList(), listOf(Schild.BAR)))
         // Nachts kein Vorschlag für einen dunklen Park.
         assertFalse(Schild.NATUR in artenJetzt(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
+    }
+
+    @Test fun nachtsBleibenAlleArten() {
+        val nachts = zeit("2027-01-13T00:20")
+        fun da(id: String, k: Kategorie, zeiten: String?) = ort(id, k, 52.521, 13.405, zeiten)
+        val orte = listOf(
+            da("bahn", Kategorie.EIS, "Mo-Su 10:00-21:00"), da("kegeln", Kategorie.SPASS, "Th-Su 14:00-23:00"), da("museum", Kategorie.KULTUR, null),
+            da("park", Kategorie.NATUR, null), da("bar", Kategorie.BAR, "Mo-Su 18:00-02:00"), da("barZu", Kategorie.BAR, "Mo-Su 18:00-23:00"),
+        )
+        val arten = alleArten(orte, setOf("bar"), mitte, nachts)
+        assertEquals(setOf(Schild.EIS, Schild.SPASS, Schild.KULTUR, Schild.NATUR, Schild.BAR, Schild.GEMERKT), arten.map { it.schild }.toSet())
+        assertEquals(listOf("bar"), arten.first { it.schild == Schild.BAR }.orte.map { it.ort.id })
+        // „Alle“ zeigt auch nachts jede Art einmal, bevor sich eine wiederholt. „Erkundet“ ist keine Art.
+        for (saat in 1..20) {
+            val zufall = kotlin.random.Random(saat)
+            val runde = (1..5).fold(emptyList<Schild>()) { bisher, _ -> bisher + andereArt(arten, bisher, zufall)!! }
+            assertEquals(arten.map { it.schild }.toSet() - Schild.GEMERKT, runde.toSet())
+            assertTrue(andereArt(arten, runde, zufall) != runde.last())
+        }
+        // Gelost und vorgeschlagen wird weiter nur Offenes.
+        assertEquals(listOf(Schild.BAR), artenJetzt(orte, emptySet(), mitte, nachts).map { it.schild })
+        assertTrue(passtJetzt(orte, mitte, nachts).all { it.second.lohntJetzt(nachts) })
+        assertEquals("öffnet heute um 10 Uhr", orte[0].oeffnet(nachts))
+        assertEquals("öffnet morgen um 10 Uhr", orte[0].oeffnet(zeit("2027-01-13T22:00")))
+        assertEquals("öffnet morgen um 14 Uhr", orte[1].oeffnet(nachts))
+        assertEquals("öffnet Donnerstag um 14 Uhr", orte[1].oeffnet(zeit("2027-01-11T12:00")))
+        assertNull(orte[2].oeffnet(nachts))
+        assertNull(orte[4].oeffnet(nachts))
+        assertNull(da("nie", Kategorie.BAR, "Mo-Su off").oeffnet(nachts))
+    }
+
+    @Test fun saunenFehlen() {
+        fun osm(art: String) = """{"features":[{"geometry":{"type":"Point","coordinates":[13.4,52.5]},"properties":{"osm_type":"N","osm_id":1,"name":"X","leisure":"$art"}}]}"""
+        assertTrue(osmLesen(osm("sauna")).isEmpty())
+        assertEquals(Kategorie.SPASS, osmLesen(osm("bowling_alley")).single().kategorie)
     }
 
     @Test fun parksHabenImmerOffen() {

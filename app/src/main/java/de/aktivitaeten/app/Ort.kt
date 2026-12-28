@@ -2,6 +2,8 @@ package de.aktivitaeten.app
 
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.TextStyle
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -128,6 +130,21 @@ data class Ort(
         if (termine.isNotEmpty()) termine.any { it.lohnt(jetzt) && it.uhrzeit }
         else status(jetzt) == Status.OFFEN || status(jetzt) == Status.UNBEKANNT && kategorie in DRAUSSEN
 
+    /** Wann ein geschlossener Ort in den nächsten 7 Tagen wieder öffnet; null = nicht bekannt. */
+    fun oeffnet(jetzt: LocalDateTime): String? {
+        val heute = jetzt.toLocalDate()
+        if (status(jetzt) != Status.ZU || termine.isNotEmpty()) return null
+        if (saisonZu(heute)) return heuteText(heute)
+        for (n in 0L..7L) {
+            val tag = heute.plusDays(n)
+            val spannen = zeitenAm(tag)?.spannen(tag) ?: return null
+            val start = spannen.map { it.start }.filter { n > 0 || it > jetzt.hour * 60 + jetzt.minute }.minOrNull() ?: continue
+            val wann = when (n) { 0L -> "heute"; 1L -> "morgen"; else -> tag.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMAN) }
+            return "öffnet $wann um ${uhr(start)} Uhr"
+        }
+        return null
+    }
+
     fun heuteText(tag: LocalDate): String {
         if (immerOffen) return "immer offen"
         val s = saison
@@ -231,8 +248,7 @@ private fun kategorie(t: JSONObject): Kategorie? = when (t.text("amenity")) {
         t.text("leisure") == "pitch" && "table_tennis" in t.text("sport").orEmpty() -> Kategorie.TISCHTENNIS
         t.text("leisure") in setOf("swimming_area", "water_park") || t.text("natural") == "beach" -> Kategorie.BADEN
         t.text("leisure") in setOf("park", "nature_reserve") || t.text("tourism") == "viewpoint" -> Kategorie.NATUR
-        t.text("leisure") in setOf("bowling_alley", "miniature_golf", "escape_game", "amusement_arcade", "sauna") ->
-            Kategorie.SPASS
+        t.text("leisure") in setOf("bowling_alley", "miniature_golf", "escape_game", "amusement_arcade") -> Kategorie.SPASS
         else -> null
     }
 }

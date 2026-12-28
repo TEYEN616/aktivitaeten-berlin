@@ -111,7 +111,7 @@ OR (tags ? 'name' AND (
 tags->>'amenity' IN ('bar','pub','nightclub','biergarten','restaurant','fast_food','cafe','ice_cream','cinema','theatre')
 OR tags->>'tourism' IN ('museum','gallery','viewpoint')
 OR tags->>'leisure' IN ('park','nature_reserve','swimming_area','water_park','bowling_alley','miniature_golf',
-'escape_game','amusement_arcade','ice_rink','sauna')
+'escape_game','amusement_arcade','ice_rink')
 OR tags->>'natural' = 'beach')))"""
         }
     }

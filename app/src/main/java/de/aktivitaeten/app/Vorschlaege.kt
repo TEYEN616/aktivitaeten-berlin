@@ -61,7 +61,7 @@ fun Kategorie.ueblich(jetzt: LocalDateTime) = when (this) {
 /** Einmal quer durch die Stadt. Weiter weg hilft es nicht, dass ein Ort offen ist. */
 const val STADTWEIT = 35_000.0
 
-/** Bis hierhin werden Späti, Essen, Café und Bar vorgeschlagen. */
+/** Bis hierhin gelten Späti, Essen, Café und Bar als nah. */
 const val NAH = 5_000.0
 
 val HAUPTARTEN = listOf(Schild.SPAETI, Schild.BAR, Schild.ESSEN, Schild.CAFE)
@@ -75,8 +75,10 @@ fun sichtbar(alle: List<Ort>, gemerkt: List<Ort>): List<Ort> {
     return eigene(alle, gemerkt) + alle.filter { it.id !in ids && it.kategorie !in EIGENE_ARTEN }
 }
 
-/** Nah genug zum Vorschlagen. Auf der Karte stehen weiter entfernte Orte trotzdem. */
-fun Treffer.nahGenug() = entfernung <= if (ort.kategorie in EIGENE_ARTEN) NAH else STADTWEIT
+private fun Treffer.nahGenug() = entfernung <= if (ort.kategorie in EIGENE_ARTEN) NAH else STADTWEIT
+
+/** Weiter entfernte eigene Orte nur, wenn in der Nähe nichts passt. */
+fun List<Treffer>.nahZuerst() = filter { it.nahGenug() }.ifEmpty { filter { it.entfernung <= STADTWEIT } }
 
 /** Gespeicherte Orte sind erkundet und für gut befunden. So viel weiter dürfen sie weg sein als ein unbekannter Ort. */
 const val VORTEIL_ERKUNDET = 1000.0
@@ -99,7 +101,7 @@ fun vorschlaege(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set
     IDEEN.filter { it.passt(jetzt) }.map { idee ->
         val bester = orte.filter { it.kategorie == idee.kategorie && it.lohntJetzt(jetzt) }
             .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-            .filter { it.ort.kategorie !in EIGENE_ARTEN || it.nahGenug() }.minWithOrNull(vorrang(jetzt, gemerkt))
+            .nahZuerst().minWithOrNull(vorrang(jetzt, gemerkt))
         Vorschlag(idee, bester?.ort, bester?.entfernung)
     }.sortedBy { it.ort?.sicherOffen(jetzt) != true }
 
@@ -107,8 +109,8 @@ fun vorschlaege(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set
 fun passtJetzt(orte: List<Ort>, hier: Punkt, jetzt: LocalDateTime, gemerkt: Set<String> = emptySet()): List<Pair<Idee?, Ort>> =
     vorschlaege(orte, hier, jetzt, gemerkt).mapNotNull { v -> v.ort?.let { v.idee to it } }.ifEmpty {
         listOfNotNull(
-            orte.filter { it.sicherOffen(jetzt) && (it.kategorie !in EIGENE_ARTEN || entfernung(hier, it.punkt) <= NAH) }
-                .minByOrNull { entfernung(hier, it.punkt) }?.let { null to it },
+            orte.filter { it.sicherOffen(jetzt) }.map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
+                .nahZuerst().minByOrNull { it.entfernung }?.let { null to it.ort },
         )
     }
 

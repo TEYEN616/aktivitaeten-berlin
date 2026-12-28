@@ -56,7 +56,7 @@ fun KartenSeite(
         if (detail != null) {
             OrtBlatt(modell, detail, a, loslaufen = loslaufen)
         } else {
-            Artenzeile(a.kartenArten.ifEmpty { listOf(Schild.JETZT) }, { it == a.filter.schild }, mehrere = false, Modifier.padding(vertical = 10.dp), modell::schildWaehlen)
+            Artenzeile((listOf(Schild.JETZT) + a.arten.map { it.schild } + a.filter.schild).distinct(), { it == a.filter.schild }, mehrere = false, Modifier.padding(vertical = 10.dp), waehlen = modell::schildWaehlen)
             ladehinweis(laden)?.let { Text(it, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall) }
             Vorschlagskarte(modell, a, laden, erlaubt, erlauben, oeffne)
         }
@@ -108,14 +108,20 @@ private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erl
             null, "Wo gehst du gern hin?", "Bars, Cafés, Essen und Spätis erscheinen hier, sobald du sie einträgst.", "Ersten Ort eintragen",
         ) { modell.neu.value = Entwurf() }
         ziel == null -> Kasten(null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden), kurz = if (art == Schild.JETZT) "Noch keine Idee" else art.titel, modell = modell)
-        else -> Kasten(
+        // Was zu hat, bekommt kein „Loslaufen“.
+        !ziel.ort.lohntJetzt(a.jetzt) -> Kasten(
             ziel.ort.kategorie.schild,
             when {
-                a.idee != null -> "Passt jetzt: ${a.idee.titel}"
-                // Hier landet auch eine Veranstaltung, die erst an einem anderen Tag ist.
-                !ziel.ort.lohntJetzt(a.jetzt) -> "Demnächst"
-                else -> ziel.ort.kategorie.titel
+                ziel.ort.termine.isNotEmpty() -> "Demnächst"
+                ziel.ort.status(a.jetzt) == Status.ZU -> "${ziel.ort.kategorie.titel}: Hat gerade zu"
+                else -> "${ziel.ort.kategorie.titel}: Hat wohl gerade zu"
             },
+            "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}, ${ziel.ort.oeffnet(a.jetzt) ?: statusText(ziel.ort, a.jetzt)}", "Details",
+            { modell.detail.value = ziel.ort }, (if (ziel.ort.termine.isEmpty()) "Zu: " else "") + "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}", modell,
+        ) { modell.detail.value = ziel.ort }
+        else -> Kasten(
+            ziel.ort.kategorie.schild,
+            if (a.idee != null) "Passt jetzt: ${a.idee.titel}" else ziel.ort.kategorie.titel,
             "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}, ${statusText(ziel.ort, a.jetzt)}", "Loslaufen",
             { modell.detail.value = ziel.ort }, "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}", modell,
         ) { oeffne(Seite.KOMPASS) }

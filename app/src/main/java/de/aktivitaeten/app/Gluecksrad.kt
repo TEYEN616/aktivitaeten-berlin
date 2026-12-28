@@ -67,11 +67,11 @@ import kotlinx.coroutines.launch
 /** [orte]: die Auswahl, aus der das Los zieht. */
 data class Radfeld(val titel: String, val schild: Schild, val orte: List<Treffer>)
 
-/** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. [weit]: Ist nichts nah genug, zählt die ganze Stadt. */
-private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, weit: Boolean, passt: (Ort) -> Boolean) = orte
+/** Orte mit unbekannten Zeiten nur, wenn nichts sicher offen ist. */
+private fun auswahl(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, passt: (Ort) -> Boolean) = orte
     .filter { passt(it) && it.name != OHNE_NAMEN && it.lohntJetzt(jetzt) }
     .map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }
-    .let { alle -> alle.filter { it.nahGenug() }.ifEmpty { alle.filter { weit && it.entfernung <= STADTWEIT } } }
+    .nahZuerst()
     .sortedWith(vorrang(jetzt, gemerkt))
     .let { alle -> alle.filter { it.ort.sicherOffen(jetzt) }.ifEmpty { alle } }
 
@@ -82,22 +82,37 @@ fun radfelder(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDa
     val arten = passend.map { it.kategorie }
     val ideen = passend
         // Nah genug zum Hingehen, aber nicht jedes Mal derselbe Ort.
-        .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl(orte, gemerkt, hier, jetzt, weit = true) { it.kategorie == idee.kategorie }.take(8)) }
-    val erkundet = auswahl(orte, gemerkt, hier, jetzt, weit = true) { it.id in gemerkt && it.kategorie in arten }
+        .map { idee -> Radfeld(idee.titel, idee.kategorie.schild, auswahl(orte, gemerkt, hier, jetzt) { it.kategorie == idee.kategorie }.take(8)) }
+    val erkundet = auswahl(orte, gemerkt, hier, jetzt) { it.id in gemerkt && it.kategorie in arten }
     return (ideen.take(7) + Radfeld("Schon erkundet", Schild.GEMERKT, erkundet)).filter { it.orte.isNotEmpty() }
 }
 
 /** Alle Arten, für die es gerade etwas gibt, je mit den besten Orten zuerst. Natur und Baden nur bei Tageslicht. */
-fun artenJetzt(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime, weit: Boolean = false): List<Radfeld> =
+fun artenJetzt(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> =
     schilder(jetzt.monthValue).filter { it != Schild.JETZT && it != Schild.GEMERKT }.map { s ->
-        Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt, weit) { o ->
+        Radfeld(s.titel, s, auswahl(orte, gemerkt, hier, jetzt) { o ->
             o.kategorie in s.kategorien && (o.kategorie !in DRAUSSEN || IDEEN.any { it.kategorie == o.kategorie && it.passt(jetzt) })
         }.take(8))
     }.filter { it.orte.isNotEmpty() }
 
-/** Zufällig eine andere Art als [bisher], solange es mehrere gibt. */
-fun andereArt(arten: List<Radfeld>, bisher: Schild?, zufall: Random = Random): Schild? =
-    arten.map { it.schild }.let { alle -> (alle - setOfNotNull(bisher)).ifEmpty { alle } }.randomOrNull(zufall)
+/** Alle Arten der Jahreszeit, für die es Orte gibt, je mit den besten offenen Orten. Hat keiner offen, mit den nächsten geschlossenen. */
+fun alleArten(orte: List<Ort>, gemerkt: Set<String>, hier: Punkt, jetzt: LocalDateTime): List<Radfeld> = (schilder(jetzt.monthValue) - Schild.JETZT).mapNotNull { s ->
+    val da = orte.filter { (if (s == Schild.GEMERKT) it.id in gemerkt else it.kategorie in s.kategorien) && (it.termine.isEmpty() || it.status(jetzt) != Status.ZU) }
+    val offen = auswahl(da, gemerkt, hier, jetzt) { true }
+    val felder = offen.ifEmpty {
+        da.map { Treffer(it, entfernung(hier, it.punkt), richtung(hier, it.punkt)) }.sortedWith(
+            // Bei Veranstaltungen zählt erst der Tag, dann der Weg.
+            compareBy({ it.ort.name == OHNE_NAMEN }, { it.ort.saisonZu(jetzt.toLocalDate()) }, { it.ort.naechsterTermin(jetzt)?.von?.toLocalDate() }, { rang(it, gemerkt) }),
+        )
+    }
+    if (felder.isEmpty()) null else Radfeld(s.titel, s, felder.take(20))
+}
+
+/** Zufällig eine Art, die in dieser Runde noch nicht dran war; sind alle durch, irgendeine außer der letzten. „Erkundet“ ist keine eigene Art. */
+fun andereArt(arten: List<Radfeld>, gezeigt: List<Schild>, zufall: Random = Random): Schild? {
+    val alle = arten.map { it.schild } - Schild.GEMERKT
+    return (alle - gezeigt.toSet()).ifEmpty { alle - setOfNotNull(gezeigt.lastOrNull()) }.ifEmpty { alle }.randomOrNull(zufall)
+}
 
 /** Nachts passt wenig: Dann kommen die Felder mehrfach vor, damit es ein Rad bleibt. */
 fun radFuellen(felder: List<Radfeld>): List<Radfeld> =
@@ -119,7 +134,7 @@ val AUSROLLEN = CubicBezierEasing(0.1f, 0.6f, 0.1f, 1f)
 fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Boolean, details: (Ort) -> Unit, zumKompass: (Ort) -> Unit) {
     var gewaehlt by rememberSaveable { mutableStateOf(emptyList<Schild>()) }
     // Hat eine gewählte Art inzwischen zu, fällt sie heraus.
-    val zurWahl = a.radArten.filter { it.schild != Schild.NATUR } + a.rad.filter { it.schild == Schild.GEMERKT }
+    val zurWahl = a.artenJetzt.filter { it.schild != Schild.NATUR } + a.rad.filter { it.schild == Schild.GEMERKT }
     val rad = zurWahl.filter { it.schild in gewaehlt }.ifEmpty { a.rad }.ifEmpty { zurWahl }
     var felder by remember { mutableStateOf(radFuellen(rad)) }
     var dreht by remember { mutableStateOf(false) }
@@ -160,34 +175,36 @@ fun RadSeite(a: Ansicht, erlaubt: Boolean, erlauben: () -> Unit, vonSelbst: Bool
         Text("Glücksrad", Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), style = MaterialTheme.typography.headlineLarge)
         if (a.hier == null) return@Column StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
         if (felder.isEmpty()) {
-            Text("Gerade ist nichts Passendes geladen. Schau später noch einmal vorbei.", Modifier.padding(20.dp), style = MaterialTheme.typography.headlineSmall)
-            return@Column
-        }
-        Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
-        val unten = felder[radFeld(winkel.value, felder.size)]
-        val fund = ergebnis
-        // Feste Mindesthöhen, damit das Rad beim Drehen nicht springt.
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 124.dp)) {
-            Text(unten.titel, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (fund == null) {
-                Text(if (dreht) "Mal sehen …" else "Tippe auf das Rad oder wische es an.", style = MaterialTheme.typography.titleLarge)
-            } else {
-                Column(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { details(fund.ort) }.heightIn(min = 48.dp)
-                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                ) {
-                    Text(fund.ort.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${entfernungText(fund.entfernung)}, ${statusText(fund.ort, a.jetzt)}", style = MaterialTheme.typography.titleLarge)
+            Text("Gerade hat nichts Passendes offen. Schau später noch einmal vorbei.", Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
+        } else {
+            Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
+            val unten = felder[radFeld(winkel.value, felder.size)]
+            val fund = ergebnis
+            // Feste Mindesthöhen, damit das Rad beim Drehen nicht springt.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 124.dp)) {
+                Text(unten.titel, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (fund == null) {
+                    Text(if (dreht) "Mal sehen …" else "Tippe auf das Rad oder wische es an.", style = MaterialTheme.typography.titleLarge)
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().clickable(onClickLabel = "Details öffnen") { details(fund.ort) }.heightIn(min = 48.dp)
+                            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    ) {
+                        Text(fund.ort.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${entfernungText(fund.entfernung)}, ${statusText(fund.ort, a.jetzt)}", style = MaterialTheme.typography.titleLarge)
+                    }
                 }
             }
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (fund != null) Knopf("Loslaufen", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
+                if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
+            }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fund != null) Knopf("Loslaufen", gewaehlt = null, voll = true) { zumKompass(fund.ort) }
-            if (!dreht) Knopf(if (fund == null) "Drehen" else "Nochmal drehen", gewaehlt = null, voll = fund == null) { drehen(true) }
-        }
-        if (zurWahl.isNotEmpty()) {
+        // Geschlossenes bleibt grau sichtbar, sonst wirkt es wie gelöscht.
+        val zu = a.arten.map { it.schild } - zurWahl.map { it.schild }.toSet() - Schild.NATUR - Schild.GEMERKT
+        if (zurWahl.isNotEmpty() || zu.isNotEmpty()) {
             Text("Was soll aufs Rad?", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
-            Artenzeile(zurWahl.map { it.schild }, { it in gewaehlt }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp)) { s ->
+            Artenzeile(zurWahl.map { it.schild } + zu, { it in gewaehlt && it !in zu }, mehrere = true, Modifier.padding(top = 8.dp, bottom = 14.dp), zu = zu) { s ->
                 if (!dreht) { gewaehlt = if (s in gewaehlt) gewaehlt - s else gewaehlt + s; ergebnis = null }
             }
         }

@@ -225,11 +225,12 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
 
 fun leerText(schild: Schild, laden: Ladestand) = when {
     laden.laedt -> "Orte werden geladen …"
-    schild in HAUPTARTEN || schild == Schild.GEMERKT -> "Keiner deiner Orte dafür liegt näher als 5 km und hat gerade offen. Auf der Karte siehst du sie trotzdem."
+    schild in HAUPTARTEN || schild == Schild.GEMERKT -> "Dafür hast du noch keinen Ort eingetragen."
     schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
     schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe oben rechts auf den Kreispfeil."
     laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe oben rechts auf den Kreispfeil."
-    else -> "Davon hat gerade nichts offen."
+    schild == Schild.JETZT -> "Gerade hat nichts Passendes offen."
+    else -> "Davon gibt es hier gerade nichts."
 }
 
 data class Kompass(val grad: Float = 0f, val vorhanden: Boolean = true, val ungenau: Boolean = false)

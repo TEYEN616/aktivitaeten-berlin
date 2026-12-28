@@ -123,7 +123,7 @@ class Oeffnungszeiten private constructor(private val regeln: List<Regel>?) {
     }
 }
 
-private fun uhr(minuten: Int): String {
+fun uhr(minuten: Int): String {
     val m = if (minuten == TAG) minuten else minuten % TAG
     return if (m % 60 == 0) "${m / 60}" else "%d:%02d".format(m / 60, m % 60)
 }

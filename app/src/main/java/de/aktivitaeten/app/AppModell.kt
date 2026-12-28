@@ -39,8 +39,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 
 /** [index]: der wievielte Vorschlag. [ort]: festes Ziel, auch wenn unterwegs etwas anderes näher kommt.
- * [art]: von „Alle“ zufällig gezogen. */
-data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val art: Schild? = null)
+ * [gezeigt]: von „Alle“ in dieser Runde gezogene Arten, die letzte gilt. */
+data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val gezeigt: List<Schild> = emptyList())
 
 data class Ansicht(
     val jetzt: LocalDateTime = LocalDateTime.now(),
@@ -57,11 +57,9 @@ data class Ansicht(
     val rad: List<Radfeld> = emptyList(),
     /** Je Art, für die es gerade etwas gibt, ein Feld mit den besten Orten. */
     val artenJetzt: List<Radfeld> = emptyList(),
-    /** Wie [artenJetzt], aber notfalls mit eigenen Orten aus der ganzen Stadt. */
-    val radArten: List<Radfeld> = emptyList(),
+    /** Alle Arten der Jahreszeit, auch wenn gerade nichts offen hat. */
+    val arten: List<Radfeld> = emptyList(),
     val tourArten: List<Schild> = emptyList(),
-    /** Zur Auswahl auf der Karte: Arten, bei denen gerade etwas offen hat, egal wie weit weg. */
-    val kartenArten: List<Schild> = emptyList(),
     /** Geladen, aber noch kein eigener Ort: Dann hilft die Karte beim ersten Eintrag. */
     val ohneEigene: Boolean = false,
 ) {
@@ -272,9 +270,16 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     fun schildWaehlen(s: Schild) {
         filter.update { it.copy(schild = s) }
         val a = ansicht.value
-        val art = if (s == Schild.JETZT) andereArt(a.artenJetzt, a.ziel?.ort?.kategorie?.schild) else null
-        // Gibt es nachts nur eine Art, kommt ihr nächster Ort.
-        zielwahl.update { Zielwahl(if (art != null && art == it.art) it.index + 1 else 0, art = art) }
+        zielwahl.update { w ->
+            val gezeigt = w.gezeigt.ifEmpty { listOfNotNull(a.ziel?.ort?.kategorie?.schild) }
+            val art = if (s == Schild.JETZT) andereArt(a.arten, gezeigt) else null
+            when (art) {
+                null -> Zielwahl()
+                // Alle Arten waren dran: Die nächste Runde zeigt andere Orte.
+                in gezeigt -> Zielwahl(w.index + 1, gezeigt = listOf(art))
+                else -> Zielwahl(maxOf(w.index, 0), gezeigt = gezeigt + art)
+            }
+        }
     }
 
     fun nurOffeneUmschalten() = filter.update { it.copy(nurOffen = !it.nurOffen) }
@@ -348,11 +353,11 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         neue.size - vorher
     }
 
-    fun zielSetzen(o: Ort) { zielwahl.update { Zielwahl(-1, o, it.art) } }
+    fun zielSetzen(o: Ort) { zielwahl.update { Zielwahl(-1, o, it.gezeigt) } }
 
     /** Der gezeigte Vorschlag bleibt das Ziel, bis man etwas anderes wählt. Ein festes Ziel geht vor. */
     fun zielFesthalten(o: Ort) = zielwahl.update { if (it.ort == null) it.copy(ort = o) else it }
-    fun kompassBeenden() = zielwahl.update { Zielwahl(maxOf(it.index, 0), art = it.art) }
+    fun kompassBeenden() = zielwahl.update { Zielwahl(maxOf(it.index, 0), gezeigt = it.gezeigt) }
     private fun alleOrte() = sichtbar(orte.value, gemerkt.value)
     private fun merker() = gemerkt.value.mapTo(HashSet()) { it.id }
     private fun punkt() = hier.value?.let { Punkt(it.latitude, it.longitude) }
@@ -394,33 +399,22 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     val orte = sichtbar(alle, gemerkt).filter { it.kategorie != Kategorie.TISCHTENNIS }
     fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
     val treffer = filtern(orte, hier, filter, jetzt, merker)
-    val artenJetzt = artenJetzt(orte, merker, hier, jetzt)
-    val gezogen = artenJetzt.firstOrNull { it.schild == wahl.art }?.orte?.let { it[wahl.index.mod(it.size)] }
+    val arten = alleArten(orte, merker, hier, jetzt)
+    val art = if (filter.schild == Schild.JETZT) wahl.gezeigt.lastOrNull() else filter.schild
     var idee: Idee? = null
     val ziel = if (wahl.ort != null) {
         treffer(wahl.ort)
-    } else if (filter.schild == Schild.JETZT && gezogen != null) {
-        idee = IDEEN.firstOrNull { it.kategorie == gezogen.ort.kategorie && it.passt(jetzt) }
-        gezogen
-    } else if (filter.schild == Schild.JETZT) {
+    } else if (art == null) {
         val ideen = passtJetzt(orte, hier, jetzt, merker)
         ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { (i, o) -> idee = i; treffer(o) }
     } else {
-        // "Nur offene" gehört zur Karte; hier hat Offenes ohnehin Vorrang.
-        val gefiltert = filtern(orte, hier, filter.copy(nurOffen = false), jetzt, merker)
-        val moeglich = gefiltert.filter { it.ort.lohntJetzt(jetzt) && (it.ort.kategorie !in EIGENE_ARTEN || it.nahGenug()) }.sortedWith(vorrang(jetzt, merker))
-            // Heute keine Veranstaltung mehr: die der nächsten Tage, als "Demnächst" beschriftet.
-            .ifEmpty { gefiltert.filter { filter.schild == Schild.HEUTE && it.ort.status(jetzt) == Status.UNBEKANNT } }.take(20)
-        moeglich.getOrNull(wahl.index % moeglich.size.coerceAtLeast(1))
-    }
-    val offen = orte.filter { it.lohntJetzt(jetzt) }
-    val kartenArten = schilder(jetzt.monthValue).filter { s ->
-        s == Schild.JETZT || s == filter.schild || if (s == Schild.GEMERKT) gemerkt.isNotEmpty() else offen.any { it.kategorie in s.kategorien }
+        arten.firstOrNull { it.schild == art }?.orte?.let { it[wahl.index.mod(it.size)] }
+            ?.also { t -> if (filter.schild == Schild.JETZT && t.ort.lohntJetzt(jetzt)) idee = IDEEN.firstOrNull { it.kategorie == t.ort.kategorie && it.passt(jetzt) } }
     }
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(
         jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
-        radfelder(orte, merker, hier, jetzt), artenJetzt, artenJetzt(orte, merker, hier, jetzt, weit = true), tourArten(orte, merker, hier, jetzt),
-        kartenArten, alle.isNotEmpty() && gemerkt.isEmpty() && wahl.art == null,
+        radfelder(orte, merker, hier, jetzt), artenJetzt(orte, merker, hier, jetzt), arten, tourArten(orte, merker, hier, jetzt),
+        alle.isNotEmpty() && gemerkt.isEmpty() && wahl.gezeigt.isEmpty(),
     )
 }

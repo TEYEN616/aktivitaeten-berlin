@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -141,9 +142,9 @@ val Schild.bild get() = when (this) {
     Schild.SPASS -> R.drawable.ic_spass
 }
 
-/** Arten zur Auswahl, gleich auf Karte und Glücksrad. [mehrere]: Es dürfen mehrere an sein. */
+/** Arten zur Auswahl, gleich auf Karte und Glücksrad. [mehrere]: Es dürfen mehrere an sein. [zu]: grau und nicht wählbar. */
 @Composable
-fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, waehlen: (Schild) -> Unit) {
+fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, zu: List<Schild> = emptyList(), waehlen: (Schild) -> Unit) {
     val schrift = LocalContentColor.current
     LazyRow(
         modifier.fillMaxWidth().then(if (mehrere) Modifier else Modifier.selectableGroup()),
@@ -155,16 +156,17 @@ fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, m
             val alle = s == Schild.JETZT
             val farbe = if (!gewaehlt) schrift else if (alle) Color(s.farbe) else Color(s.schrift)
             Row(
-                Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (!gewaehlt) Color.Transparent else if (alle) schrift else Color(s.farbe))
+                Modifier.alpha(if (s in zu) 0.5f else 1f).heightIn(min = 48.dp).clip(CircleShape).background(if (!gewaehlt) Color.Transparent else if (alle) schrift else Color(s.farbe))
                     .border(1.5.dp, schrift, CircleShape)
                     .then(
-                        if (mehrere) Modifier.toggleable(gewaehlt, role = Role.Switch) { waehlen(s) }
+                        if (mehrere) Modifier.toggleable(gewaehlt, enabled = s !in zu, role = Role.Switch) { waehlen(s) }
                         else Modifier.selectable(gewaehlt, role = Role.Tab) { waehlen(s) },
                     ).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(painterResource(if (alle) R.drawable.ic_alle else s.bild), null, Modifier.size(20.dp), tint = farbe)
-                Text(if (alle) "Alle" else s.titel, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                val warum = if (s !in zu) "" else if (s == Schild.HEUTE || s == Schild.BADEN) ", gerade nicht" else ", hat zu"
+                Text(if (alle) "Alle" else s.titel + warum, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
     }
