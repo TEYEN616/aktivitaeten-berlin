@@ -481,9 +481,9 @@ class LogikTest {
         assertNull(tipp(unbekannt))
     }
 
-    @Test fun fremdeOrteNurBeiKulturNaturUndAktivitaeten() {
-        val fremd = listOf(Kategorie.BAR, Kategorie.CAFE, Kategorie.RESTAURANT, Kategorie.IMBISS, Kategorie.SPAETI).map { ort("fremd$it", it, 52.521, 13.405, "24/7") }
-        val frei = listOf(Kategorie.KULTUR, Kategorie.NATUR, Kategorie.SPASS, Kategorie.EIS).map { ort("$it", it, 52.521, 13.405, "24/7") }
+    @Test fun fremdeOrteNurBeiKulturUndAktivitaeten() {
+        val fremd = listOf(Kategorie.BAR, Kategorie.CAFE, Kategorie.RESTAURANT, Kategorie.IMBISS, Kategorie.SPAETI, Kategorie.NATUR).map { ort("fremd$it", it, 52.521, 13.405, "24/7") }
+        val frei = listOf(Kategorie.KULTUR, Kategorie.SPASS, Kategorie.EIS).map { ort("$it", it, 52.521, 13.405, "24/7") }
         val meins = ort("fremdBAR", Kategorie.BAR, 52.521, 13.405).copy(name = "Meine Bar", notiz = "gut")
         val weit = ort("weit", Kategorie.CAFE, 52.62, 13.405, "24/7")
         assertEquals(frei, sichtbar(fremd + frei, emptyList()))
@@ -491,21 +491,46 @@ class LogikTest {
         val da = sichtbar(fremd + frei, listOf(meins, weit))
         assertEquals(listOf(meins.copy(zeiten = "24/7"), weit) + frei, da)
         val jetzt = zeit("2027-01-13T14:00")
-        assertEquals(listOf(Schild.BAR, Schild.CAFE, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
+        assertEquals(listOf(Schild.BAR, Schild.CAFE, Schild.EIS, Schild.KULTUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
         // Das Café ist 11 km weg und zählt nur, solange es kein nahes gibt.
         assertTrue("weit" in filtern(da, mitte, Filter(Schild.CAFE), jetzt).map { it.ort.id })
         assertTrue(passtJetzt(da, mitte, jetzt).any { it.second.id == "weit" })
         fun amRad(o: List<Ort>) = (radfelder(o, setOf("weit"), mitte, jetzt) + artenJetzt(o, setOf("weit"), mitte, jetzt)).filter { it.schild == Schild.CAFE }
         assertEquals(listOf(listOf("weit"), listOf("weit")), amRad(da).map { f -> f.orte.map { it.ort.id } })
         assertTrue(amRad(da + ort("nah", Kategorie.CAFE, 52.521, 13.405, "24/7")).all { f -> f.orte.map { it.ort.id } == listOf("nah") })
-        // Parks sind am Rad nicht gewünscht, auf der Karte schon.
-        assertFalse(Schild.NATUR in radfelder(da, emptySet(), mitte, jetzt).map { it.schild })
         // „Alle“ bleibt bei der einzigen Art, wenn es nur eine gibt.
         val arten = artenJetzt(da, emptySet(), mitte, jetzt)
         assertEquals(arten[0].schild, andereArt(arten.take(1), listOf(arten[0].schild)))
         assertNull(andereArt(emptyList(), listOf(Schild.BAR)))
-        // Nachts kein Vorschlag für einen dunklen Park.
-        assertFalse(Schild.NATUR in artenJetzt(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
+    }
+
+    @Test fun naturNurAusEigenenOrten() {
+        val fremderPark = ort("fremderPark", Kategorie.NATUR, 52.521, 13.405)
+        val meinPark = ort("meinPark", Kategorie.NATUR, 52.522, 13.405)
+        val museum = ort("museum", Kategorie.KULTUR, 52.523, 13.405, "Mo-Su 10:00-18:00")
+        val tags = zeit("2027-01-13T14:00")
+        val nachts = zeit("2027-01-13T22:00")
+        fun a(eigene: List<Ort>, jetzt: LocalDateTime, u: Umkreis = Umkreis()) =
+            rechnen(Bestand(listOf(fremderPark, museum), eigene, listOf(fremderPark.copy(id = "parkStadt")), u), ring, mitte, Filter(), Zielwahl(), jetzt)
+        fun Ansicht.alle() = (treffer + aufDemWeg + listOfNotNull(ziel) + (rad + arten + artenJetzt).flatMap { it.orte }).map { it.ort.id }.toSet()
+
+        // Ohne eigenen Naturort: weder Park noch Art, auch nicht aus den Orten der ganzen Stadt. Das Museum bleibt.
+        for (u in listOf(Umkreis(), Umkreis(10), Umkreis(ring = true))) a(emptyList(), tags, u).let {
+            assertEquals(setOf("museum"), it.alle())
+            assertFalse(Schild.NATUR in it.leiste || Schild.NATUR in it.tourArten)
+        }
+        // Mit eigenem: Er steht auf der Karte und in der Leiste, bleibt aber vom Rad weg.
+        val mit = a(listOf(meinPark), tags)
+        assertEquals(setOf("museum", "meinPark"), mit.alle())
+        assertTrue(Schild.NATUR in mit.leiste && Schild.NATUR in mit.tourArten)
+        assertEquals("immer offen", statusText(meinPark, nachts))
+        assertFalse("meinPark" in mit.rad.filter { it.schild != Schild.GEMERKT }.flatMap { it.orte }.map { it.ort.id })
+        // Bei Dunkelheit passt er nicht mehr, auf der Karte bleibt er.
+        val dunkel = a(listOf(meinPark), nachts)
+        assertTrue("meinPark" in dunkel.treffer.map { it.ort.id } && dunkel.artenJetzt.none { it.schild == Schild.NATUR })
+        // Einen gespeicherten fremden Park sieht man auch, und beim Eintragen steht Natur zur Wahl.
+        assertTrue("fremderPark" in a(listOf(fremderPark), tags).alle())
+        assertTrue(Kategorie.NATUR in WAEHLBAR)
     }
 
     @Test fun nachtsBleibenAlleArten() {

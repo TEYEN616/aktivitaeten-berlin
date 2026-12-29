@@ -61,15 +61,15 @@ fun Kategorie.ueblich(jetzt: LocalDateTime) = when (this) {
 /** Einmal quer durch die Stadt. Weiter weg hilft es nicht, dass ein Ort offen ist. */
 const val STADTWEIT = 35_000.0
 
-/** Bis hierhin gelten Späti, Essen, Café und Bar als nah. */
+/** Bis hierhin gelten Späti, Essen, Café, Bar und Natur als nah. */
 const val NAH = 5_000.0
 
-val HAUPTARTEN = listOf(Schild.SPAETI, Schild.BAR, Schild.ESSEN, Schild.CAFE)
+val HAUPTARTEN = listOf(Schild.SPAETI, Schild.BAR, Schild.ESSEN, Schild.CAFE, Schild.NATUR)
 
 /** Diese Arten zeigt die App nur, wenn man den Ort selbst gespeichert hat. */
 val EIGENE_ARTEN = HAUPTARTEN.flatMap { it.kategorien.toList() }.toSet()
 
-/** Was die App zeigt: eigene Orte immer, fremde nur bei Kultur, Natur, Aktivitäten und Veranstaltungen. */
+/** Was die App zeigt: eigene Orte immer, fremde nur bei Veranstaltungen, Eislaufen, Kultur, Spiel und Baden. */
 fun sichtbar(alle: List<Ort>, gemerkt: List<Ort>): List<Ort> {
     val ids = gemerkt.mapTo(HashSet()) { it.id }
     return eigene(alle, gemerkt) + alle.filter { it.id !in ids && it.kategorie !in EIGENE_ARTEN }
