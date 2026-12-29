@@ -18,17 +18,17 @@ Ein Pfeil, immer nur der nächste Schritt, keine Kosten. Eislaufen und Baden ers
 
 ## Was die App kann
 
-<table>
-<tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Ein Vorschlag, ein Tipper</b><br>Unter der Karte steht, was zu Uhrzeit und Jahreszeit passt. „Loslaufen“ genügt. Passt es dir nicht, wisch es zur Seite oder tipp auf „Andere Idee“.</td></tr>
-<tr><td><img src="docs/bilder/offen.svg" width="56" alt=""></td><td><b>Nur Offenes</b><br>Die App schickt dich nirgendwohin, wo gerade zu ist. Bei geschlossenen Orten steht, wann sie wieder öffnen.</td></tr>
-<tr><td><img src="docs/bilder/weg.svg" width="56" alt=""></td><td><b>Wegführung</b><br>„300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass.</td></tr>
-<tr><td><img src="docs/bilder/orte.svg" width="56" alt=""></td><td><b>Deine Orte</b><br>Spätis, Bars, Cafés, Essen und Natur trägst du selbst ein. So stehen dort nur Orte, die du gut findest. Kultur, Spiel, Eislaufen, Baden und Veranstaltungen kommen von allein dazu. Deine Orte bleiben auf deinem Handy und lassen sich als Datei sichern.</td></tr>
-<tr><td><img src="docs/bilder/umkreis.svg" width="56" alt=""></td><td><b>Filter</b><br>Zeigt nur, was offen hat, was 1, 2, 5 oder 10 km um dich liegt oder was innerhalb der Ringbahn ist. Alles lässt sich kombinieren.</td></tr>
-<tr><td><img src="docs/bilder/heute.svg" width="56" alt=""></td><td><b>Heute los</b><br>Veranstaltungen in Berlin.</td></tr>
-<tr><td><img src="docs/bilder/rad.svg" width="56" alt=""></td><td><b>Glücksrad</b><br>Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast.</td></tr>
-<tr><td><img src="docs/bilder/tour.svg" width="56" alt=""></td><td><b>Zufallstour</b><br>Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Karte mit Infos und Empfehlung auf.</td></tr>
-<tr><td><img src="docs/bilder/kiez.svg" width="56" alt=""></td><td><b>Kiez-Tour</b><br>Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz.</td></tr>
-</table>
+| Funktion | Was sie macht |
+| :--- | :--- |
+| **Ein Vorschlag, ein Tipper** | Unter der Karte steht, was zu Uhrzeit und Jahreszeit passt. „Loslaufen“ genügt. Passt es dir nicht, wisch es zur Seite oder tipp auf „Andere Idee“. |
+| **Nur Offenes** | Die App schickt dich nirgendwohin, wo gerade zu ist. Bei geschlossenen Orten steht, wann sie wieder öffnen. |
+| **Wegführung** | „300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass. |
+| **Deine Orte** | Spätis, Bars, Cafés, Essen und Natur trägst du selbst ein. So stehen dort nur Orte, die du gut findest. Kultur, Spiel, Eislaufen, Baden und Veranstaltungen kommen von allein dazu. Deine Orte bleiben auf deinem Handy und lassen sich als Datei sichern. |
+| **Filter** | Zeigt nur, was offen hat, was 1, 2, 5 oder 10 km um dich liegt oder was innerhalb der Ringbahn ist. Alles lässt sich kombinieren. |
+| **Heute los** | Veranstaltungen in Berlin. |
+| **Glücksrad** | Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast. |
+| **Zufallstour** | Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Karte mit Infos und Empfehlung auf. |
+| **Kiez-Tour** | Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz. |
 
 <img src="docs/bilder/ansichten.png" width="100%" alt="Vier Ansichten: die Karte im dunklen Design mit einer Bar, der Filter mit Umkreis, das Glücksrad und eine aufgedeckte Station der Zufallstour">
 
@@ -51,7 +51,7 @@ flowchart TB
     U -->|Kartenkacheln| K["OpenFreeMap"]
 ```
 
-<img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-241C00?style=for-the-badge&logo=kotlin&logoColor=FFC400"> <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack_Compose-241C00?style=for-the-badge&logo=jetpackcompose&logoColor=FFC400"> <img alt="MapLibre" src="https://img.shields.io/badge/MapLibre-241C00?style=for-the-badge&logo=maplibre&logoColor=FFC400"> <img alt="OpenStreetMap" src="https://img.shields.io/badge/OpenStreetMap-241C00?style=for-the-badge&logo=openstreetmap&logoColor=FFC400">
+Gebaut mit Kotlin, Jetpack Compose, MapLibre und OpenStreetMap.
 
 ## Bauen und Daten
 
