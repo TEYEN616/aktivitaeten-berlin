@@ -142,9 +142,9 @@ val Schild.bild get() = when (this) {
     Schild.SPASS -> R.drawable.ic_spass
 }
 
-/** Arten zur Auswahl, gleich auf Karte und Glücksrad. [mehrere]: Es dürfen mehrere an sein. [zu]: grau und nicht wählbar. */
+/** Arten zur Auswahl, gleich auf Karte und Glücksrad. [mehrere]: Es dürfen mehrere an sein. [zu]: grau und nicht wählbar, mit dem Grund. */
 @Composable
-fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, zu: List<Schild> = emptyList(), waehlen: (Schild) -> Unit) {
+fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, zu: Map<Schild, String> = emptyMap(), waehlen: (Schild) -> Unit) {
     val schrift = LocalContentColor.current
     LazyRow(
         modifier.fillMaxWidth().then(if (mehrere) Modifier else Modifier.selectableGroup()),
@@ -165,8 +165,7 @@ fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, m
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(painterResource(if (alle) R.drawable.ic_alle else s.bild), null, Modifier.size(20.dp), tint = farbe)
-                val warum = if (s !in zu) "" else if (s == Schild.HEUTE || s == Schild.BADEN) ", gerade nicht" else ", hat zu"
-                Text(if (alle) "Alle" else s.titel + warum, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(if (alle) "Alle" else s.titel + zu[s]?.let { ", $it" }.orEmpty(), color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
     }
@@ -210,7 +209,8 @@ fun OrtZeile(t: Treffer, jetzt: LocalDateTime, erkundet: Boolean, klick: () -> U
 }
 
 /** Nur wenn beim Laden etwas fehlt. */
-fun ladehinweis(l: Ladestand): String? {
+fun ladehinweis(l: Ladestand, umkreis: Umkreis): String? {
+    if (umkreis.brauchtStadt && l.stadtFehler && !l.stadtLaedt) return "Für diesen Umkreis fehlen noch Orte. Tippe oben rechts auf den Kreispfeil."
     val zeit = l.stand?.let { DateTimeFormatter.ofPattern("d.M., H:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
     return when {
         l.laedt || !l.fehler -> null

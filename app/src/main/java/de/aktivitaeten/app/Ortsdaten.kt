@@ -16,14 +16,20 @@ data class Bereich(val mitte: Punkt, val stand: Long, val orte: List<Ort>, val v
 
 class Ortsdaten(private val context: Context) {
     private val datei = File(context.filesDir, "orte.txt")
+    private val stadtdatei = File(context.filesDir, "stadt.txt")
     private val wegedatei = File(context.filesDir, "wege.txt")
 
     fun eisbahnen(): List<Ort> =
         eisbahnenLesen(context.assets.open("eisbahnen.json").use { it.reader().readText() })
 
+    fun ringbahn(): List<Punkt> = ringLesen(context.assets.open("ringbahn.txt").use { it.reader().readText() })
+
     fun kiez(): Kiez = kiezLesen(context.assets.open("kiez_boxhagener_platz.json").use { it.reader().readText() })
 
-    fun gespeichert(): Bereich? = runCatching {
+    fun gespeichert() = lesen(datei)
+    fun stadtGespeichert() = lesen(stadtdatei)
+
+    private fun lesen(datei: File): Bereich? = runCatching {
         val (kopf, json) = datei.readText().split("\n", limit = 2)
         val teile = kopf.split(";")
         val (lat, lon, stand) = teile
@@ -31,14 +37,18 @@ class Ortsdaten(private val context: Context) {
     }.getOrNull()
 
     /** Lädt den Bereich um den gerundeten Standort. Erst ein vollständiges Ergebnis ersetzt das alte. */
-    suspend fun laden(hier: Punkt): Bereich = withContext(Dispatchers.IO) {
-        val mitte = gerundet(hier)
+    suspend fun laden(hier: Punkt): Bereich = gerundet(hier).let { holen(datei, it, abfrage(it)) }
+
+    /** Fremde Orte in ganz Berlin, immer dieselbe Anfrage ohne Standort. */
+    suspend fun stadtLaden(): Bereich = holen(stadtdatei, STADTMITTE, stadtabfrage())
+
+    private suspend fun holen(datei: File, mitte: Punkt, sql: String): Bereich = withContext(Dispatchers.IO) {
         var fehler: Exception? = null
         // Freier Server ohne Garantie: wenige Versuche mit Pausen.
         for (pause in listOf(0L, 8_000L, 20_000L)) {
             delay(pause)
             try {
-                val json = postpass(abfrage(mitte))
+                val json = postpass(sql)
                 val orte = osmLesen(json).ifEmpty { throw IOException("Keine Orte erhalten") }
                 val stand = System.currentTimeMillis()
                 sicherSchreiben(datei, "${mitte.lat};${mitte.lon};$stand;$FASSUNG\n$json")
@@ -103,17 +113,27 @@ AND (tags->>'highway' NOT IN ('cycleway','trunk') OR tags->>'foot' IN $ZU_FUSS)"
         /** Rechteck von rund 9 km in jede Richtung um den gerundeten Punkt. */
         fun abfrage(m: Punkt): String {
             val box = "%.3f,%.3f,%.3f,%.3f".format(Locale.ROOT, m.lon - 0.13, m.lat - 0.08, m.lon + 0.13, m.lat + 0.08)
-            val spalten = FELDER.joinToString { "tags->>'$it' AS \"$it\"" }
-            return """SELECT osm_type, osm_id, $spalten, ST_PointOnSurface(geom) AS geom
-FROM postpass_pointpolygon WHERE geom && ST_MakeEnvelope($box,4326) AND (tags->>'shop' IN ('kiosk','convenience')
+            return """${auswahl(box)} AND (tags->>'shop' IN ('kiosk','convenience')
 OR (tags->>'leisure' = 'pitch' AND tags->>'sport' LIKE '%table_tennis%')
-OR (tags ? 'name' AND (
-tags->>'amenity' IN ('bar','pub','nightclub','biergarten','restaurant','fast_food','cafe','ice_cream','cinema','theatre')
+OR (tags ? 'name' AND (tags->>'amenity' IN ('bar','pub','nightclub','biergarten','restaurant','fast_food','cafe','ice_cream')
+OR $FREMDE)))"""
+        }
+
+        private val STADTMITTE = Punkt(52.52, 13.40)
+
+        /** Berlin mit Umland. Lokale fehlen, denn die erscheinen nur, wenn man sie selbst gespeichert hat. */
+        fun stadtabfrage() = "${auswahl("12.950,52.250,13.950,52.800")} AND tags ? 'name' AND ($FREMDE)"
+
+        private fun auswahl(box: String): String {
+            val spalten = FELDER.joinToString { "tags->>'$it' AS \"$it\"" }
+            return "SELECT osm_type, osm_id, $spalten, ST_PointOnSurface(geom) AS geom\nFROM postpass_pointpolygon WHERE geom && ST_MakeEnvelope($box,4326)"
+        }
+
+        private const val FREMDE = """tags->>'amenity' IN ('cinema','theatre')
 OR tags->>'tourism' IN ('museum','gallery','viewpoint')
 OR tags->>'leisure' IN ('park','nature_reserve','swimming_area','water_park','bowling_alley','miniature_golf',
 'escape_game','amusement_arcade','ice_rink')
-OR tags->>'natural' = 'beach')))"""
-        }
+OR tags->>'natural' = 'beach'"""
     }
 }
 

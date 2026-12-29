@@ -123,7 +123,7 @@ private fun App(modell: AppModell) {
                         when (seite) {
                             Seite.KARTE -> KartenSeite(modell, ansicht, laden, detail, erlaubt, erlauben, oeffne, loslaufen)
                             Seite.KOMPASS -> SchildSeite(modell, ansicht, laden, erlaubt, erlauben) { oeffne(Seite.KARTE) }
-                            Seite.RAD -> RadSeite(ansicht, erlaubt, erlauben, vonKarte, { modell.detail.value = it }, loslaufen)
+                            Seite.RAD -> RadSeite(ansicht, laden, erlaubt, erlauben, vonKarte, { modell.detail.value = it }, loslaufen)
                             Seite.TOUR -> TourSeite(modell, ansicht, erlaubt, erlauben)
                             Seite.PROFIL -> ProfilSeite(modell, ansicht) { modell.schildWaehlen(Schild.GEMERKT); oeffne(Seite.KARTE) }
                         }

@@ -62,15 +62,23 @@ data class Ansicht(
     val tourArten: List<Schild> = emptyList(),
     /** Geladen, aber noch kein eigener Ort: Dann hilft die Karte beim ersten Eintrag. */
     val ohneEigene: Boolean = false,
+    val umkreis: Umkreis = Umkreis(),
+    /** Umriss von [umkreis] auf der Karte. */
+    val flaeche: List<Punkt> = emptyList(),
+    /** Auswahl auf der Karte: auch Arten, die es nur außerhalb des Umkreises gibt. */
+    val leiste: List<Schild> = emptyList(),
 ) {
     /** Farbe des Bildschirms. */
     val farbschild get() = when {
         gewaehlt || filter.schild == Schild.JETZT -> ziel?.ort?.kategorie?.schild ?: Schild.JETZT
         else -> filter.schild
     }
+    /** Der Umkreis reicht nicht bis in den Ring. */
+    val ringFern get() = umkreis.ring && hier != null && flaeche.isEmpty()
 }
 
-data class Ladestand(val laedt: Boolean = false, val stand: Long? = null, val fehler: Boolean = false, val termineLaden: Boolean = false)
+data class Ladestand(val laedt: Boolean = false, val stand: Long? = null, val fehler: Boolean = false, val termineLaden: Boolean = false,
+    val stadtLaedt: Boolean = false, val stadtFehler: Boolean = false)
 
 private const val WOCHE = 7 * 24 * 60 * 60 * 1000L
 
@@ -86,6 +94,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private var eisbahnen = emptyList<Ort>()
     private var bereich: Bereich? = null
     private var letzterVersuch = 0L
+    private var stadtVersuch = 0L
+    private var stadtStand = 0L
+    private val ringlinie by lazy { daten.ringbahn() }
     private val netz = MutableStateFlow<Netz?>(null)
     private val netzLaedt = MutableStateFlow(false)
     private var netzVersuch = 0L
@@ -101,6 +112,10 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     private val orte = MutableStateFlow<List<Ort>>(emptyList())
     private val gemerkt = MutableStateFlow<List<Ort>>(emptyList())
     private val filter = MutableStateFlow(Filter())
+    private val umkreisspeicher = Umkreisspeicher(app)
+    private val umkreis = MutableStateFlow(umkreisspeicher.lesen())
+    /** Fremde Orte in ganz Berlin. Leer, bis ein Umkreis sie braucht. */
+    private val stadt = MutableStateFlow<List<Ort>>(emptyList())
     private val zielwahl = MutableStateFlow(Zielwahl())
     val laden = MutableStateFlow(Ladestand())
     val tour = MutableStateFlow<Tour?>(null)
@@ -116,13 +131,16 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     /** Kamera der Karte, damit sie beim Wechsel der Reiter bleibt. */
     var kamera: org.maplibre.android.camera.CameraPosition? = null
 
+    /** Diesen Umkreis hat die Karte schon ins Bild geholt. */
+    var umkreisImBild: Umkreis? = null
+
     /** Der Vorschlag unter der Karte, auf eine Zeile verkleinert. */
     var kastenKlein by mutableStateOf(false)
 
     private val uhr = flow { while (true) { emit(LocalDateTime.now()); delay(30_000) } }
 
-    val ansicht = combine(combine(orte, gemerkt, ::Pair), hier, filter, zielwahl, uhr) { (orte, gemerkt), ort, filter, wahl, jetzt ->
-        rechnen(orte, gemerkt, ort?.let { Punkt(it.latitude, it.longitude) }, filter, wahl, jetzt)
+    val ansicht = combine(combine(orte, gemerkt, stadt, umkreis, ::Bestand), hier, filter, zielwahl, uhr) { b, ort, filter, wahl, jetzt ->
+        rechnen(b, ringlinie, ort?.let { Punkt(it.latitude, it.longitude) }, filter, wahl, jetzt)
     }.conflate().flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Ansicht())
 
     init {
@@ -140,6 +158,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
             laden.update { it.copy(stand = bereich?.stand) }
             zusammenstellen()
             autoLaden()
+            stadtAktualisieren()
             termineAktualisieren()
         }
     }
@@ -155,7 +174,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     /** Nur solange die App sichtbar ist. */
     @SuppressLint("MissingPermission")
     fun ortungStarten() {
-        if (bereit) termineAktualisieren()
+        if (bereit) { termineAktualisieren(); stadtAktualisieren() }
         erlaubt.value = darfOrten()
         if (!erlaubt.value) return
         val quellen = ortung.allProviders
@@ -210,8 +229,39 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         }
     }
 
+    /** Nur wenn ein Umkreis es braucht, dann höchstens einmal pro Woche. */
+    private fun stadtAktualisieren(sofort: Boolean = false) {
+        if (!umkreis.value.brauchtStadt || laden.value.stadtLaedt) return
+        laden.update { it.copy(stadtLaedt = true) }
+        viewModelScope.launch {
+            var fehler = false
+            if (stadtStand == 0L) withContext(Dispatchers.IO) { daten.stadtGespeichert() }?.let(::stadtSetzen)
+            val gewartet = stadtVersuch == 0L || SystemClock.elapsedRealtime() - stadtVersuch > 10 * 60_000
+            if (sofort || System.currentTimeMillis() - stadtStand > WOCHE && gewartet) {
+                stadtVersuch = SystemClock.elapsedRealtime()
+                val neu = runCatching { daten.stadtLaden() }.onFailure { Log.w("Stadt", it) }.getOrNull()
+                if (neu != null) stadtSetzen(neu) else fehler = true
+            } else {
+                fehler = laden.value.stadtFehler
+            }
+            laden.update { it.copy(stadtLaedt = false, stadtFehler = fehler) }
+        }
+    }
+
+    private fun stadtSetzen(b: Bereich) {
+        stadtStand = if (b.vollstaendig) b.stand else 1L
+        stadt.value = zusammenfuehren(b.orte, eisbahnen)
+    }
+
+    fun umkreisSetzen(u: Umkreis) {
+        umkreis.value = u
+        umkreisspeicher.schreiben(u)
+        zielwahl.value = Zielwahl()
+        if (bereit) stadtAktualisieren()
+    }
+
     fun aktualisieren(vonHand: Boolean = false) {
-        if (vonHand) termineAktualisieren(sofort = true)
+        if (vonHand) { termineAktualisieren(sofort = true); stadtAktualisieren(sofort = true) }
         val p = hier.value?.let { Punkt(it.latitude, it.longitude) } ?: return
         if (laden.value.laedt) return
         letzterVersuch = SystemClock.elapsedRealtime()
@@ -393,10 +443,16 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     fun naechstesZiel() = zielwahl.update { Zielwahl(it.index + 1) }
 }
 
-private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: Filter, wahl: Zielwahl, jetzt: LocalDateTime): Ansicht {
+data class Bestand(val orte: List<Ort>, val gemerkt: List<Ort>, val stadt: List<Ort>, val umkreis: Umkreis)
+
+fun rechnen(b: Bestand, ringlinie: List<Punkt>, hier: Punkt?, filter: Filter, wahl: Zielwahl, jetzt: LocalDateTime): Ansicht {
+    val (alle, gemerkt, stadt, umkreis) = b
     val merker = gemerkt.mapTo(HashSet()) { it.id }
-    if (hier == null) return Ansicht(jetzt, null, filter, gemerkt = merker)
-    val orte = sichtbar(alle, gemerkt).filter { it.kategorie != Kategorie.TISCHTENNIS }
+    if (hier == null) return Ansicht(jetzt, null, filter, gemerkt = merker, umkreis = umkreis)
+    fun zeigbar(liste: List<Ort>) = sichtbar(liste, gemerkt).filter { it.kategorie != Kategorie.TISCHTENNIS }
+    val ohneStadt = zeigbar(alle)
+    val ueberall = if (umkreis.brauchtStadt) zeigbar((alle + stadt).distinctBy { it.id }) else ohneStadt
+    val orte = if (umkreis.aktiv) ueberall.filter { umkreis.enthaelt(it.punkt, hier, ringlinie) } else ueberall
     fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
     val treffer = filtern(orte, hier, filter, jetzt, merker)
     val arten = alleArten(orte, merker, hier, jetzt)
@@ -414,7 +470,8 @@ private fun rechnen(alle: List<Ort>, gemerkt: List<Ort>, hier: Punkt?, filter: F
     val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(
         jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
-        radfelder(orte, merker, hier, jetzt), artenJetzt(orte, merker, hier, jetzt), arten, tourArten(orte, merker, hier, jetzt),
+        radfelder(orte, merker, hier, jetzt), artenJetzt(orte, merker, hier, jetzt), arten, tourArten(ohneStadt, merker, hier, jetzt),
         alle.isNotEmpty() && gemerkt.isEmpty() && wahl.gezeigt.isEmpty(),
+        umkreis, flaeche(umkreis, hier, ringlinie), (if (umkreis.aktiv) alleArten(ueberall, merker, hier, jetzt) else arten).map { it.schild },
     )
 }

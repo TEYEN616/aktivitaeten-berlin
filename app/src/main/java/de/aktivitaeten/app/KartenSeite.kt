@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,23 +47,32 @@ fun KartenSeite(
     modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, erlaubt: Boolean, erlauben: () -> Unit,
     oeffne: (Seite) -> Unit, loslaufen: (Ort) -> Unit,
 ) {
+    var umkreisOffen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Karte(modell, a, laden, detail, Modifier.fillMaxSize())
             Row(Modifier.statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AufKarte { Offenknopf(a.filter.nurOffen, modell::nurOffeneUmschalten) }
                 AufKarte { Knopf("Ort", gewaehlt = null, modifier = Modifier.semantics { contentDescription = "Ort eintragen" }) { modell.neu.value = Entwurf() } }
+                // Die Auswahl steht am Knopf, sonst wirken fehlende Orte wie gelöscht.
+                AufKarte {
+                    Knopf(
+                        a.umkreis.text.ifEmpty { "Umkreis" }, gewaehlt = null, voll = a.umkreis.aktiv,
+                        modifier = Modifier.semantics { contentDescription = if (a.umkreis.aktiv) "Umkreis ändern: ${a.umkreis.text}" else "Umkreis wählen" },
+                    ) { umkreisOffen = true }
+                }
             }
             Quellenzeile(Modifier.align(Alignment.BottomStart))
         }
         if (detail != null) {
             OrtBlatt(modell, detail, a, loslaufen = loslaufen)
         } else {
-            Artenzeile((listOf(Schild.JETZT) + a.arten.map { it.schild } + a.filter.schild).distinct(), { it == a.filter.schild }, mehrere = false, Modifier.padding(vertical = 10.dp), waehlen = modell::schildWaehlen)
-            ladehinweis(laden)?.let { Text(it, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall) }
-            Vorschlagskarte(modell, a, laden, erlaubt, erlauben, oeffne)
+            Artenzeile((listOf(Schild.JETZT) + a.leiste + a.filter.schild).distinct(), { it == a.filter.schild }, mehrere = false, Modifier.padding(vertical = 10.dp), waehlen = modell::schildWaehlen)
+            ladehinweis(laden, a.umkreis)?.let { Text(it, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall) }
+            Vorschlagskarte(modell, a, laden, erlaubt, erlauben, { umkreisOffen = true }, oeffne)
         }
     }
+    if (umkreisOffen) UmkreisBlatt(a.umkreis, modell::umkreisSetzen) { umkreisOffen = false }
 }
 
 /** Knöpfe direkt auf der Karte brauchen einen Grund, sonst liest man sie nicht. */
@@ -92,7 +104,7 @@ private fun Quellenzeile(modifier: Modifier) {
 
 /** Ein Vorschlag, ein Tipper zum Loslaufen. Eine laufende Tour geht vor. */
 @Composable
-private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, oeffne: (Seite) -> Unit) {
+private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, umkreisWaehlen: () -> Unit, oeffne: (Seite) -> Unit) {
     val tour by modell.tour.collectAsStateWithLifecycle()
     val t = tour
     val ziel = a.ziel
@@ -107,7 +119,13 @@ private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erl
         a.ohneEigene && art == Schild.JETZT -> Kasten(
             null, "Wo gehst du gern hin?", "Bars, Cafés, Essen und Spätis erscheinen hier, sobald du sie einträgst.", "Ersten Ort eintragen",
         ) { modell.neu.value = Entwurf() }
-        ziel == null -> Kasten(null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden), kurz = if (art == Schild.JETZT) "Noch keine Idee" else art.titel, modell = modell)
+        a.ringFern && ziel == null -> Kasten(
+            null, NICHT_IM_RING, "Dein Umkreis von ${a.umkreis.km} km reicht nicht bis in den Ring.", "Ganzen Ring zeigen", kurz = NICHT_IM_RING, modell = modell,
+        ) { modell.umkreisSetzen(Umkreis(ring = true)) }
+        ziel == null && a.umkreis.aktiv && !laden.laedt && !laden.stadtLaedt -> Kasten(
+            null, if (art == Schild.JETZT) "Nichts offen im Umkreis" else art.titel, leerText(art, laden, a), "Umkreis ändern", kurz = "Nichts im Umkreis", modell = modell, klick = umkreisWaehlen,
+        )
+        ziel == null -> Kasten(null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden, a), kurz = if (art == Schild.JETZT) "Noch keine Idee" else art.titel, modell = modell)
         // Was zu hat, bekommt kein „Loslaufen“.
         !ziel.ort.lohntJetzt(a.jetzt) -> Kasten(
             ziel.ort.kategorie.schild,

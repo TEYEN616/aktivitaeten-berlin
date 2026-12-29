@@ -481,9 +481,9 @@ class LogikTest {
         assertNull(tipp(unbekannt))
     }
 
-    @Test fun fremdeOrteNurBeiKulturNaturUndAktivitaeten() {
-        val fremd = listOf(Kategorie.BAR, Kategorie.CAFE, Kategorie.RESTAURANT, Kategorie.IMBISS, Kategorie.SPAETI).map { ort("fremd$it", it, 52.521, 13.405, "24/7") }
-        val frei = listOf(Kategorie.KULTUR, Kategorie.NATUR, Kategorie.SPASS, Kategorie.EIS).map { ort("$it", it, 52.521, 13.405, "24/7") }
+    @Test fun fremdeOrteNurBeiKulturUndAktivitaeten() {
+        val fremd = listOf(Kategorie.BAR, Kategorie.CAFE, Kategorie.RESTAURANT, Kategorie.IMBISS, Kategorie.SPAETI, Kategorie.NATUR).map { ort("fremd$it", it, 52.521, 13.405, "24/7") }
+        val frei = listOf(Kategorie.KULTUR, Kategorie.SPASS, Kategorie.EIS).map { ort("$it", it, 52.521, 13.405, "24/7") }
         val meins = ort("fremdBAR", Kategorie.BAR, 52.521, 13.405).copy(name = "Meine Bar", notiz = "gut")
         val weit = ort("weit", Kategorie.CAFE, 52.62, 13.405, "24/7")
         assertEquals(frei, sichtbar(fremd + frei, emptyList()))
@@ -491,21 +491,46 @@ class LogikTest {
         val da = sichtbar(fremd + frei, listOf(meins, weit))
         assertEquals(listOf(meins.copy(zeiten = "24/7"), weit) + frei, da)
         val jetzt = zeit("2027-01-13T14:00")
-        assertEquals(listOf(Schild.BAR, Schild.CAFE, Schild.EIS, Schild.KULTUR, Schild.NATUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
+        assertEquals(listOf(Schild.BAR, Schild.CAFE, Schild.EIS, Schild.KULTUR, Schild.SPASS), artenJetzt(da, setOf("fremdBAR", "weit"), mitte, jetzt).map { it.schild })
         // Das Café ist 11 km weg und zählt nur, solange es kein nahes gibt.
         assertTrue("weit" in filtern(da, mitte, Filter(Schild.CAFE), jetzt).map { it.ort.id })
         assertTrue(passtJetzt(da, mitte, jetzt).any { it.second.id == "weit" })
         fun amRad(o: List<Ort>) = (radfelder(o, setOf("weit"), mitte, jetzt) + artenJetzt(o, setOf("weit"), mitte, jetzt)).filter { it.schild == Schild.CAFE }
         assertEquals(listOf(listOf("weit"), listOf("weit")), amRad(da).map { f -> f.orte.map { it.ort.id } })
         assertTrue(amRad(da + ort("nah", Kategorie.CAFE, 52.521, 13.405, "24/7")).all { f -> f.orte.map { it.ort.id } == listOf("nah") })
-        // Parks sind am Rad nicht gewünscht, auf der Karte schon.
-        assertFalse(Schild.NATUR in radfelder(da, emptySet(), mitte, jetzt).map { it.schild })
         // „Alle“ bleibt bei der einzigen Art, wenn es nur eine gibt.
         val arten = artenJetzt(da, emptySet(), mitte, jetzt)
         assertEquals(arten[0].schild, andereArt(arten.take(1), listOf(arten[0].schild)))
         assertNull(andereArt(emptyList(), listOf(Schild.BAR)))
-        // Nachts kein Vorschlag für einen dunklen Park.
-        assertFalse(Schild.NATUR in artenJetzt(da, emptySet(), mitte, zeit("2027-01-13T22:00")).map { it.schild })
+    }
+
+    @Test fun naturNurAusEigenenOrten() {
+        val fremderPark = ort("fremderPark", Kategorie.NATUR, 52.521, 13.405)
+        val meinPark = ort("meinPark", Kategorie.NATUR, 52.522, 13.405)
+        val museum = ort("museum", Kategorie.KULTUR, 52.523, 13.405, "Mo-Su 10:00-18:00")
+        val tags = zeit("2027-01-13T14:00")
+        val nachts = zeit("2027-01-13T22:00")
+        fun a(eigene: List<Ort>, jetzt: LocalDateTime, u: Umkreis = Umkreis()) =
+            rechnen(Bestand(listOf(fremderPark, museum), eigene, listOf(fremderPark.copy(id = "parkStadt")), u), ring, mitte, Filter(), Zielwahl(), jetzt)
+        fun Ansicht.alle() = (treffer + aufDemWeg + listOfNotNull(ziel) + (rad + arten + artenJetzt).flatMap { it.orte }).map { it.ort.id }.toSet()
+
+        // Ohne eigenen Naturort: weder Park noch Art, auch nicht aus den Orten der ganzen Stadt. Das Museum bleibt.
+        for (u in listOf(Umkreis(), Umkreis(10), Umkreis(ring = true))) a(emptyList(), tags, u).let {
+            assertEquals(setOf("museum"), it.alle())
+            assertFalse(Schild.NATUR in it.leiste || Schild.NATUR in it.tourArten)
+        }
+        // Mit eigenem: Er steht auf der Karte und in der Leiste, bleibt aber vom Rad weg.
+        val mit = a(listOf(meinPark), tags)
+        assertEquals(setOf("museum", "meinPark"), mit.alle())
+        assertTrue(Schild.NATUR in mit.leiste && Schild.NATUR in mit.tourArten)
+        assertEquals("immer offen", statusText(meinPark, nachts))
+        assertFalse("meinPark" in mit.rad.filter { it.schild != Schild.GEMERKT }.flatMap { it.orte }.map { it.ort.id })
+        // Bei Dunkelheit passt er nicht mehr, auf der Karte bleibt er.
+        val dunkel = a(listOf(meinPark), nachts)
+        assertTrue("meinPark" in dunkel.treffer.map { it.ort.id } && dunkel.artenJetzt.none { it.schild == Schild.NATUR })
+        // Einen gespeicherten fremden Park sieht man auch, und beim Eintragen steht Natur zur Wahl.
+        assertTrue("fremderPark" in a(listOf(fremderPark), tags).alle())
+        assertTrue(Kategorie.NATUR in WAEHLBAR)
     }
 
     @Test fun nachtsBleibenAlleArten() {
@@ -535,6 +560,75 @@ class LogikTest {
         assertNull(orte[2].oeffnet(nachts))
         assertNull(orte[4].oeffnet(nachts))
         assertNull(da("nie", Kategorie.BAR, "Mo-Su off").oeffnet(nachts))
+    }
+
+    private val ring = ringLesen(File("src/main/assets/ringbahn.txt").readText())
+
+    @Test fun ringTrenntInnenUndAussen() {
+        fun drin(lat: Double, lon: Double) = Umkreis(ring = true).enthaelt(Punkt(lat, lon), mitte, ring)
+        // Knapp innerhalb und knapp außerhalb: beide Seiten der Bahnhöfe Ostkreuz und Westkreuz.
+        assertTrue(drin(52.5030, 13.4660))
+        assertFalse(drin(52.5030, 13.4720))
+        assertTrue(drin(52.5012, 13.2870))
+        assertFalse(drin(52.5012, 13.2790))
+        // Tempelhofer Feld liegt drin, Treptower Park und Olympiastadion nicht.
+        assertTrue(drin(52.4730, 13.4030))
+        assertFalse(drin(52.4862, 13.4717))
+        assertFalse(drin(52.5147, 13.2395))
+    }
+
+    @Test fun flaecheEndetAmRing() {
+        val alex = Punkt(52.5219, 13.4132)
+        assertTrue(flaeche(Umkreis(), alex, ring).isEmpty())
+        assertEquals(ring, flaeche(Umkreis(ring = true), alex, ring))
+        flaeche(Umkreis(5), alex, ring).forEach { assertEquals(5000.0, entfernung(alex, it), 25.0) }
+        // 1 km um den Alexanderplatz berührt den Ring nicht, 5 km schon.
+        assertEquals(1000.0, flaeche(Umkreis(1, true), alex, ring).maxOf { entfernung(alex, it) }, 5.0)
+        val rest = flaeche(Umkreis(5, true), alex, ring)
+        assertTrue(rest.all { entfernung(alex, it) < 5005 })
+        // Der Ring ist im Nordosten näher als 5 km: Dort liegt der Rand auf der Ringlinie.
+        assertTrue(rest.any { it in ring })
+        // Olympiastadion: 1 km reicht nicht hinein, 5 km schon.
+        val stadion = Punkt(52.5147, 13.2395)
+        assertTrue(flaeche(Umkreis(1, true), stadion, ring).isEmpty())
+        assertTrue(flaeche(Umkreis(5, true), stadion, ring).isNotEmpty())
+        // Treptower Park liegt in einer Einbuchtung des Rings.
+        val treptow = Punkt(52.4862, 13.4717)
+        assertTrue(flaeche(Umkreis(5, true), treptow, ring).isNotEmpty())
+        assertEquals(listOf("", "5 km", "5 km, Ring", "Ganzer Ring"), listOf(Umkreis(), Umkreis(5), Umkreis(5, true), Umkreis(ring = true)).map { it.text })
+    }
+
+    @Test fun umkreisGiltFuerKarteAlleUndRad() {
+        val abends = zeit("2027-01-13T20:00")
+        val stadion = Punkt(52.5147, 13.2395)
+        val orte = listOf(
+            ort("barAussen", Kategorie.BAR, 52.5150, 13.2450, "Mo-Su 18:00-02:00"),
+            ort("barRing", Kategorie.BAR, 52.5060, 13.3000, "Mo-Su 18:00-02:00"),
+            ort("bahnAussen", Kategorie.EIS, 52.5160, 13.2400, "Mo-Su 10:00-22:00"),
+        )
+        val stadt = listOf(ort("kinoRing", Kategorie.KULTUR, 52.5050, 13.3300, "Mo-Su 10:00-23:00"))
+        fun a(u: Umkreis, art: Schild = Schild.JETZT) = rechnen(Bestand(orte, orte.take(2), stadt, u), ring, stadion, Filter(art), Zielwahl(), abends)
+        fun Ansicht.ids() = treffer.map { it.ort.id }.toSet()
+
+        // Ohne Auswahl bleibt alles wie vorher, auch ohne die Orte der ganzen Stadt.
+        assertEquals(setOf("barAussen", "barRing", "bahnAussen"), a(Umkreis()).ids())
+        assertEquals(a(Umkreis()).arten.map { it.schild }, a(Umkreis()).leiste)
+
+        val imRing = a(Umkreis(ring = true))
+        assertEquals(setOf("barRing", "kinoRing"), imRing.ids())
+        assertEquals(setOf("barRing", "kinoRing"), (imRing.rad + imRing.arten + imRing.artenJetzt).flatMap { it.orte }.map { it.ort.id }.toSet())
+        // Eislaufen gibt es nur außerhalb: Es bleibt in der Leiste, aber ohne Vorschlag.
+        assertTrue(Schild.EIS in imRing.leiste && imRing.arten.none { it.schild == Schild.EIS })
+        assertNull(a(Umkreis(ring = true), Schild.EIS).ziel)
+
+        assertEquals(setOf("barRing"), a(Umkreis(5, true)).ids())
+        assertEquals(setOf("barAussen", "bahnAussen"), a(Umkreis(1)).ids())
+        val fern = a(Umkreis(1, true))
+        assertTrue(fern.ringFern && fern.ids().isEmpty() && fern.ziel == null && fern.rad.isEmpty())
+        assertFalse(imRing.ringFern)
+        // Die Tour bleibt unverändert.
+        assertEquals(a(Umkreis()).tourArten, fern.tourArten)
+        assertEquals(a(Umkreis()).tourArten, imRing.tourArten)
     }
 
     @Test fun saunenFehlen() {

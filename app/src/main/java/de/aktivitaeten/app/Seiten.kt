@@ -77,7 +77,7 @@ fun SchildSeite(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolea
         when {
             a.hier == null -> StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
             ziel == null -> Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.CenterStart) {
-                Text(leerText(a.filter.schild, laden), style = MaterialTheme.typography.headlineSmall)
+                Text(leerText(a.filter.schild, laden, a), style = MaterialTheme.typography.headlineSmall)
             }
             else -> Wegweiser(modell, a, ziel, Modifier.weight(1f)) { wegOffen = true }
         }
@@ -223,8 +223,13 @@ private fun AufDemWeg(a: Ansicht, ziel: Treffer, zu: () -> Unit, klick: (Ort) ->
     }
 }
 
-fun leerText(schild: Schild, laden: Ladestand) = when {
-    laden.laedt -> "Orte werden geladen …"
+const val NICHT_IM_RING = "Du bist gerade nicht im Ring"
+
+fun leerText(schild: Schild, laden: Ladestand, a: Ansicht) = when {
+    laden.laedt || laden.stadtLaedt -> "Orte werden geladen …"
+    a.ringFern -> "$NICHT_IM_RING. Dein Umkreis von ${a.umkreis.km} km reicht nicht hinein."
+    a.umkreis.aktiv && schild == Schild.JETZT -> "In deinem Umkreis (${a.umkreis.text}) hat gerade nichts Passendes offen."
+    a.umkreis.aktiv && schild in a.leiste -> "Davon gibt es in deinem Umkreis (${a.umkreis.text}) gerade nichts."
     schild in HAUPTARTEN || schild == Schild.GEMERKT -> "Dafür hast du noch keinen Ort eingetragen."
     schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
     schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe oben rechts auf den Kreispfeil."

@@ -37,6 +37,9 @@ Der genaue Standort bleibt auf dem Handy. Postpass bekommt nur ein Rechteck um e
 OpenFreeMap die angesehenen Kartenkacheln. Orte werden neu geladen, wenn sie älter als eine Woche sind oder man sich
 mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nutzbar. Keine Analyse, kein Backup.
 
+Bei 10 km Umkreis oder „Nur im Ring“ lädt die App zusätzlich Kultur, Natur, Eisbahnen, Baden und Spiel für ganz Berlin und Umland
+(etwa 1 MB, höchstens einmal pro Woche, `stadt.txt`). Diese Anfrage ist immer gleich und enthält keinen Standort.
+
 Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die erkundeten Orte liegen nur
 auf dem Handy und gehen beim Deinstallieren verloren.
 
@@ -49,6 +52,16 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 - Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alles.
 - Hat eine Art gerade nichts offen, steht im Kasten „Hat gerade zu“ mit der nächsten Öffnung und „Details“ statt „Loslaufen“.
 - Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
+
+## Umkreis und Ring
+
+Der Knopf „Umkreis“ auf der Karte wählt 1, 2, 5, 10 km oder „Alles“, dazu „Nur im Ring“. Die Auswahl bleibt gespeichert und steht am Knopf.
+
+- Gerechnet wird Luftlinie ab dem Standort. Die blaue Fläche endet bei „Nur im Ring“ an der Ringbahn. „Alles“ mit „Nur im Ring“ ist der ganze Ring.
+- Karte, „Alle“ und Glücksrad nehmen nur Orte aus der Fläche, auch bei eigenen Orten. Die Tour bleibt davon unberührt.
+- Arten, die es nur außerhalb gibt, bleiben in der Leiste. Am Rad stehen sie grau mit „nicht im Umkreis“.
+- Reicht der Umkreis nicht bis in den Ring, bietet der Kasten „Ganzen Ring zeigen“ an.
+- Die Ringlinie liegt als `assets/ringbahn.txt` bei: einmalig aus OpenStreetMap (Linie S41), auf 5 m vereinfacht.
 
 ## Was erscheint und was vorgeschlagen wird
 
