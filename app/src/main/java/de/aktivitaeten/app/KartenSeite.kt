@@ -1,5 +1,7 @@
 package de.aktivitaeten.app
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,13 +33,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +53,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Die Startseite: oben die Karte mit der Auswahl, darunter das Blatt mit dem Vorschlag oder den Details zum angetippten Ort. */
 @Composable
@@ -154,7 +166,7 @@ private fun Vorschlagsblatt(
             }
             val zeit = o.offenBis(a.jetzt) ?: o.oeffnet(a.jetzt) ?: statusText(o, a.jetzt)
             val details = { modell.detail.value = o }
-            Blatt(modell, zeile, o.name, "${entfernungText(ziel.entfernung)} entfernt, $zeit", hinweis, details) {
+            Blatt(modell, zeile, o.name, "${entfernungText(ziel.entfernung)} entfernt, $zeit", hinweis, details, if (a.nochEiner) modell::andereIdee else null) {
                 // Was zu hat, bekommt kein „Loslaufen“.
                 if (offen) Artknopf("Loslaufen", o.kategorie.schild, HAUPTKNOPF.weight(1f)) { oeffne(Seite.KOMPASS) }
                 else Knopf("Details", gewaehlt = null, modifier = HAUPTKNOPF.weight(1f), klick = details)
@@ -180,10 +192,14 @@ private val Schild.andere get() = when (this) {
     else -> "Anderer Ort"
 }
 
-/** Mit [modell] lässt es sich am Griff auf den [titel] verkleinern. [hinweis]: wenn beim Laden etwas fehlt. */
+/**
+ * Mit [modell] lässt es sich am Griff auf den [titel] verkleinern. [hinweis]: wenn beim Laden etwas fehlt.
+ * Mit [details] lässt es sich zur Seite wischen: Das macht [weiter], ohne [weiter] federt der Inhalt zurück.
+ */
 @Composable
 private fun Blatt(
-    modell: AppModell?, zeile: String?, titel: String, text: String, hinweis: String?, details: (() -> Unit)? = null, knoepfe: (@Composable RowScope.() -> Unit)? = null,
+    modell: AppModell?, zeile: String?, titel: String, text: String, hinweis: String?, details: (() -> Unit)? = null,
+    weiter: (() -> Unit)? = null, knoepfe: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val farben = MaterialTheme.colorScheme
     val klein = modell?.kastenKlein == true
@@ -193,7 +209,36 @@ private fun Blatt(
         rememberDraggableState { gezogen += it }, Orientation.Vertical, onDragStarted = { gezogen = 0f },
         onDragStopped = { if (gezogen > schwelle) modell.kastenKlein = true else if (gezogen < -schwelle) modell.kastenKlein = false },
     )
-    Box(Modifier.fillMaxWidth().background(farben.surface, BLATT).then(ziehen)) {
+    val breite = LocalWindowInfo.current.containerSize.width.toFloat()
+    val inhalt by rememberUpdatedState(Triple(zeile, titel, text))
+    val lauf = rememberCoroutineScope()
+    var seitlich by remember { mutableFloatStateOf(0f) }
+    var gleitet by remember { mutableStateOf(false) }
+    suspend fun gleiten(ziel: Float) = animate(seitlich, ziel, animationSpec = tween(140)) { x, _ -> seitlich = x }
+    val wischen = if (details == null) Modifier else Modifier.draggable(
+        rememberDraggableState { seitlich += if (weiter == null) it / 4 else it }, Orientation.Horizontal, enabled = !gleitet,
+        onDragStopped = { tempo ->
+            val schwung = abs(tempo) > 20 * schwelle && tempo.sign == seitlich.sign && abs(seitlich) > schwelle
+            gleitet = true
+            lauf.launch {
+                try {
+                    if (weiter != null && (schwung || abs(seitlich) > 3 * schwelle)) {
+                        val seite = seitlich.sign
+                        val alt = inhalt
+                        gleiten(seite * breite)
+                        weiter()
+                        // Erst wenn der neue Ort da ist, kommt der Inhalt von der anderen Seite herein.
+                        withTimeoutOrNull(500) { snapshotFlow { inhalt }.first { it != alt } }
+                        seitlich = -seite * breite
+                    }
+                    gleiten(0f)
+                } finally {
+                    gleitet = false
+                }
+            }
+        },
+    )
+    Box(Modifier.fillMaxWidth().background(farben.surface, BLATT).then(ziehen).then(wischen)) {
         // Liegt unter dem Text, sonst überspringt der Screenreader die kleine Zeile.
         if (modell != null) Box(
             Modifier.fillMaxWidth().height(if (klein) 22.dp else 40.dp)
@@ -201,7 +246,7 @@ private fun Blatt(
                 .semantics { contentDescription = if (klein) "Vorschlag vergrößern" else "Vorschlag verkleinern" },
             contentAlignment = Alignment.TopCenter,
         ) { Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(farben.onSurfaceVariant.copy(alpha = 0.45f), CircleShape)) }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = if (klein) 6.dp else 14.dp)) {
+        Column(Modifier.graphicsLayer { translationX = seitlich }.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = if (klein) 6.dp else 14.dp)) {
             if (!klein) zeile?.let { Text(it, color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
             Column(
                 (if (details == null) Modifier else Modifier.clickable(onClickLabel = "Details öffnen", onClick = details)).fillMaxWidth().heightIn(min = 48.dp),

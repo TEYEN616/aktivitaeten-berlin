@@ -105,7 +105,7 @@ speichert, die Öffnungszeiten kommen frisch aus den geladenen Daten.
 
 ## Profil
 
-Name, Farbe und Bild liegen nur auf dem Handy, ein Konto gibt es nicht. Das Bild kommt aus der Fotoauswahl
+Name und Bild liegen nur auf dem Handy, ein Konto gibt es nicht. Das Bild kommt aus der Fotoauswahl
 von Android oder der Kamera-App, beides ohne Berechtigung für Fotos oder Kamera. Gespeichert wird ein Quadrat aus der Mitte mit
 1080 Pixeln, ohne Aufnahmeort. „Teilen“ gibt der gewählten App über einen `FileProvider` nur eine Kopie dieses Bilds frei.
 
