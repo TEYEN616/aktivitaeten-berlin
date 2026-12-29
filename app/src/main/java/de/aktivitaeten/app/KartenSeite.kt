@@ -64,12 +64,13 @@ fun KartenSeite(
                 val karte = m.measure(c.copy(minHeight = c.maxHeight + 24.dp.roundToPx(), maxHeight = c.maxHeight + 24.dp.roundToPx()))
                 layout(karte.width, c.maxHeight) { karte.place(0, 0) }
             })
-            Row(Modifier.statusBarsPadding().padding(top = 8.dp)) {
-                Filterknopf(a) { filterOffen = true }
+            // Der Filterknopf bleibt stehen, die Arten gleiten darunter durch.
+            Box(Modifier.statusBarsPadding().padding(top = 8.dp)) {
                 Artenzeile(
                     (listOf(Schild.JETZT) + a.leiste + a.filter.schild).distinct(), { it == a.filter.schild }, mehrere = false,
-                    aufKarte = true, rand = PaddingValues(start = 8.dp, end = 12.dp, bottom = 8.dp), waehlen = modell::schildWaehlen,
+                    aufKarte = true, rand = PaddingValues(start = 68.dp, end = 12.dp, bottom = 8.dp), waehlen = modell::schildWaehlen,
                 )
+                Filterknopf(a) { filterOffen = true }
             }
             Rundknopf(R.drawable.ic_plus, "Ort eintragen", Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 74.dp)) { modell.neu.value = Entwurf() }
             Quellenzeile(Modifier.align(Alignment.BottomStart))
@@ -193,6 +194,13 @@ private fun Blatt(
         onDragStopped = { if (gezogen > schwelle) modell.kastenKlein = true else if (gezogen < -schwelle) modell.kastenKlein = false },
     )
     Box(Modifier.fillMaxWidth().background(farben.surface, BLATT).then(ziehen)) {
+        // Liegt unter dem Text, sonst überspringt der Screenreader die kleine Zeile.
+        if (modell != null) Box(
+            Modifier.fillMaxWidth().height(if (klein) 22.dp else 40.dp)
+                .clickable(null, null, role = Role.Button) { modell.kastenKlein = !klein }
+                .semantics { contentDescription = if (klein) "Vorschlag vergrößern" else "Vorschlag verkleinern" },
+            contentAlignment = Alignment.TopCenter,
+        ) { Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(farben.onSurfaceVariant.copy(alpha = 0.45f), CircleShape)) }
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = if (klein) 6.dp else 14.dp)) {
             if (!klein) zeile?.let { Text(it, color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
             Column(
@@ -205,11 +213,5 @@ private fun Blatt(
             hinweis?.let { Text(it, Modifier.padding(top = 6.dp), color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             if (!klein && knoepfe != null) Row(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), content = knoepfe)
         }
-        if (modell != null) Box(
-            Modifier.fillMaxWidth().height(if (klein) 22.dp else 40.dp)
-                .clickable(null, null, role = Role.Button) { modell.kastenKlein = !klein }
-                .semantics { contentDescription = if (klein) "Vorschlag vergrößern" else "Vorschlag verkleinern" },
-            contentAlignment = Alignment.TopCenter,
-        ) { Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(farben.onSurfaceVariant.copy(alpha = 0.45f), CircleShape)) }
     }
 }

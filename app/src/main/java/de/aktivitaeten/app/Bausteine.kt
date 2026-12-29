@@ -87,9 +87,12 @@ private val Dunkel = darkColorScheme(
 /** Barlow nur für große Titel, sonst die Schrift des Handys. */
 @Composable
 fun AppThema(inhalt: @Composable () -> Unit) {
-    val t = Typography()
+    val t = Typography().run {
+        fun eng(s: TextStyle) = s.copy(letterSpacing = 0.sp)
+        copy(bodyLarge = eng(bodyLarge), bodyMedium = eng(bodyMedium), bodySmall = eng(bodySmall), labelMedium = eng(labelMedium), labelSmall = eng(labelSmall))
+    }
     fun gross(groesse: Int) = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = groesse.sp, lineHeight = (groesse * 1.15f).sp)
-    fun schrift(groesse: Int, dicke: FontWeight) = t.bodyLarge.copy(fontSize = groesse.sp, fontWeight = dicke, lineHeight = (groesse * 1.35f).sp, letterSpacing = 0.sp)
+    fun schrift(groesse: Int, dicke: FontWeight) = t.bodyLarge.copy(fontSize = groesse.sp, fontWeight = dicke, lineHeight = (groesse * 1.35f).sp)
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) Dunkel else Hell,
         typography = t.copy(

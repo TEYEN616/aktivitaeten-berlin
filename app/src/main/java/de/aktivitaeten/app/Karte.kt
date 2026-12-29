@@ -233,7 +233,7 @@ private fun grosseMarke(context: Context, o: Ort, grund: Int, schrift: Int): Bit
         typeface = Typeface.create(Typeface.DEFAULT, 600, false)
         color = schrift
     }
-    val name = TextUtils.ellipsize(o.name, text, dp(200f), TextUtils.TruncateAt.END).toString()
+    val name = TextUtils.ellipsize(o.name, text, dp(140f), TextUtils.TruncateAt.END).toString()
     val zeile = text.fontMetrics.run { descent - ascent }
     val breite = maxOf(text.measureText(name) + dp(18f), dp(48f)) + dp(12f)
     val halb = dp(24f + 3f) + zeile + dp(6f + 6f)
