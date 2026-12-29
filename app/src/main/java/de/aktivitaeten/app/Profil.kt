@@ -149,7 +149,7 @@ fun ProfilSeite(modell: AppModell, a: Ansicht, orteZeigen: () -> Unit) {
     if (bildZeigen) Profilbildansicht(modell, p, bild) { bildZeigen = false }
 }
 
-private fun orteText(n: Int) = if (n == 1) "1 Ort" else "$n Orte"
+fun orteText(n: Int) = if (n == 1) "1 Ort" else "$n Orte"
 
 @Composable
 private fun ProfilDialog(p: Profil, zu: () -> Unit, speichern: (Profil) -> Unit) {

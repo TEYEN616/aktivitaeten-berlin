@@ -562,6 +562,37 @@ class LogikTest {
         assertNull(da("nie", Kategorie.BAR, "Mo-Su off").oeffnet(nachts))
     }
 
+    @Test fun offenBisZeigtDasEnde() {
+        fun bis(z: String?, t: String, k: Kategorie = Kategorie.BAR) = ort("o", k, 52.521, 13.405, z).offenBis(zeit(t))
+        assertEquals("offen bis 23 Uhr", bis("Mo-Su 17:00-23:00", "2027-01-13T20:00"))
+        assertEquals("offen bis 2 Uhr", bis("Mo-Su 18:00-02:00", "2027-01-13T20:00"))
+        assertEquals("offen bis 2 Uhr", bis("Mo-Su 18:00-02:00", "2027-01-14T01:00"))
+        assertEquals("offen bis 24 Uhr", bis("Mo-Su 18:00-24:00", "2027-01-13T20:00"))
+        assertEquals("offen bis 22:30 Uhr oder länger", bis("Mo-Su 18:00-22:30+", "2027-01-13T20:00"))
+        // Kein festes Ende, geschlossen oder unbekannt.
+        assertNull(bis("Mo-Su 00:00-24:00", "2027-01-13T20:00"))
+        assertNull(bis("24/7", "2027-01-13T20:00"))
+        assertNull(bis("Mo-Su 18:00-02:00", "2027-01-13T10:00"))
+        assertNull(bis(null, "2027-01-13T20:00"))
+        assertNull(bis(null, "2027-01-13T20:00", Kategorie.NATUR))
+    }
+
+    @Test fun gewaehlteArtLaesstAndereAlsPunkte() {
+        val bar = ort("bar", Kategorie.BAR, 52.521, 13.405, "Mo-Su 18:00-02:00")
+        val kneipe = ort("kneipe", Kategorie.BAR, 52.522, 13.405, "Mo-Su 18:00-02:00")
+        val museum = ort("museum", Kategorie.KULTUR, 52.523, 13.405, "Mo-Su 10:00-22:00")
+        fun a(eigene: List<Ort>, f: Filter) = rechnen(Bestand(listOf(museum), eigene, emptyList(), Umkreis()), ring, mitte, f, Zielwahl(), zeit("2027-01-13T20:00"))
+        val alle = a(listOf(bar, kneipe), Filter())
+        assertTrue(alle.andere.isEmpty() && alle.nochEiner)
+        val bars = a(listOf(bar, kneipe), Filter(Schild.BAR))
+        assertEquals(setOf("bar", "kneipe"), bars.treffer.map { it.ort.id }.toSet())
+        assertEquals(listOf("museum"), bars.andere.map { it.ort.id })
+        assertTrue(bars.nochEiner)
+        // Nur ein Ort dieser Art: keine „Andere Bar“.
+        assertFalse(a(listOf(bar), Filter(Schild.BAR)).nochEiner)
+        assertFalse(a(emptyList(), Filter()).nochEiner)
+    }
+
     private val ring = ringLesen(File("src/main/assets/ringbahn.txt").readText())
 
     @Test fun ringTrenntInnenUndAussen() {

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +25,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -36,12 +36,15 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -65,32 +68,33 @@ val Barlow = FontFamily(
 )
 
 private val Hell = lightColorScheme(
-    primary = Color(0xFF14506F), onPrimary = Color.White, secondary = Color(0xFF14506F),
-    primaryContainer = Color(0xFF14506F), onPrimaryContainer = Color.White,
-    secondaryContainer = Color(0xFFD3E5EF), onSecondaryContainer = Color(0xFF0E2A3B),
-    background = Color(0xFFF4F6F8), onBackground = Color(0xFF12202A),
-    surface = Color(0xFFF4F6F8), onSurface = Color(0xFF12202A), onSurfaceVariant = Color(0xFF4C5D69),
-    surfaceContainer = Color.White, surfaceContainerLow = Color.White, outline = Color(0xFF9AA9B3),
+    primary = Color(0xFF14213D), onPrimary = Color.White, secondary = Color(0xFF14213D),
+    primaryContainer = Color(0xFF14213D), onPrimaryContainer = Color.White,
+    secondaryContainer = Color(0xFFE9EDF5), onSecondaryContainer = Color(0xFF14213D),
+    background = Color.White, onBackground = Color(0xFF14213D),
+    surface = Color.White, onSurface = Color(0xFF14213D), onSurfaceVariant = Color(0xFF4A5672),
+    surfaceContainer = Color.White, surfaceContainerLow = Color.White, surfaceContainerHigh = Color.White, outline = Color(0xFF75809A),
 )
 private val Dunkel = darkColorScheme(
-    primary = Color(0xFF8CC6E4), onPrimary = Color(0xFF062838), secondary = Color(0xFF8CC6E4),
-    primaryContainer = Color(0xFF8CC6E4), onPrimaryContainer = Color(0xFF062838),
-    secondaryContainer = Color(0xFF244456), onSecondaryContainer = Color(0xFFD6EAF5),
-    background = Color(0xFF0E1922), onBackground = Color(0xFFE6EDF2),
-    surface = Color(0xFF0E1922), onSurface = Color(0xFFE6EDF2), onSurfaceVariant = Color(0xFFA3B5C1),
-    surfaceContainer = Color(0xFF172632), surfaceContainerLow = Color(0xFF172632), outline = Color(0xFF5B6E7B),
+    primary = Color.White, onPrimary = Color(0xFF14213D), secondary = Color.White,
+    primaryContainer = Color.White, onPrimaryContainer = Color(0xFF14213D),
+    secondaryContainer = Color(0xFF2A3A5E), onSecondaryContainer = Color.White,
+    background = Color(0xFF14213D), onBackground = Color.White,
+    surface = Color(0xFF14213D), onSurface = Color.White, onSurfaceVariant = Color(0xFFB9C4DC),
+    surfaceContainer = Color(0xFF14213D), surfaceContainerLow = Color(0xFF14213D), surfaceContainerHigh = Color(0xFF14213D), outline = Color(0xFF8A97B8),
 )
 
+/** Barlow nur für große Titel, sonst die Schrift des Handys. */
 @Composable
 fun AppThema(inhalt: @Composable () -> Unit) {
     val t = Typography()
-    fun schild(groesse: Int, dicke: FontWeight = FontWeight.Medium) =
-        TextStyle(fontFamily = Barlow, fontWeight = dicke, fontSize = groesse.sp, lineHeight = (groesse * 1.1f).sp)
+    fun gross(groesse: Int) = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = groesse.sp, lineHeight = (groesse * 1.15f).sp)
+    fun schrift(groesse: Int, dicke: FontWeight) = t.bodyLarge.copy(fontSize = groesse.sp, fontWeight = dicke, lineHeight = (groesse * 1.35f).sp, letterSpacing = 0.sp)
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) Dunkel else Hell,
         typography = t.copy(
-            headlineLarge = schild(38), headlineMedium = schild(30), headlineSmall = schild(26),
-            titleLarge = schild(22), titleMedium = schild(20, FontWeight.SemiBold), labelLarge = schild(19, FontWeight.SemiBold),
+            headlineLarge = gross(38), headlineMedium = gross(32), headlineSmall = gross(27),
+            titleLarge = schrift(17, FontWeight.Medium), titleMedium = schrift(16, FontWeight.SemiBold), labelLarge = schrift(15, FontWeight.Medium),
         ),
         content = inhalt,
     )
@@ -101,7 +105,7 @@ fun AppThema(inhalt: @Composable () -> Unit) {
 fun Flaeche(farbe: Color, schrift: Color, modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) =
     Surface(modifier.fillMaxWidth(), color = farbe, contentColor = schrift, content = inhalt)
 
-/** Umrandeter Knopf in der Schildfarbe; [gewaehlt] und [voll] (Hauptknopf) drehen die Farben um. */
+/** Ruhiger Knopf ohne Umrandung; [gewaehlt] und [voll] (Hauptknopf) drehen die Farben um. */
 @Composable
 fun Knopf(text: String, bild: Int? = null, klick: () -> Unit) = Knopf(text, bild, gewaehlt = null, klick = klick)
 
@@ -110,10 +114,15 @@ fun Knopf(text: String, bild: Int? = null, gewaehlt: Boolean?, voll: Boolean = f
     val schrift = LocalContentColor.current
     val grund = LocalSchildfarbe.current
     val an = voll || gewaehlt == true
+    // Auf farbigem Grund abgetönt, sodass der Text mindestens 4,5:1 Kontrast behält.
+    val ruhig = when {
+        grund == MaterialTheme.colorScheme.surface -> MaterialTheme.colorScheme.secondaryContainer
+        schrift.luminance() > 0.5f && grund.luminance() > 0.05f -> Color.Black.copy(alpha = 0.14f)
+        else -> schrift.copy(alpha = 0.08f)
+    }
     Row(
         modifier.heightIn(min = 48.dp).clip(CircleShape)
-            .background(if (an) schrift else Color.Transparent)
-            .border(1.5.dp, schrift, CircleShape)
+            .background(if (an) schrift else ruhig)
             .then(if (gewaehlt == null) Modifier.clickable(role = Role.Button, onClick = klick) else Modifier.toggleable(gewaehlt, role = Role.Switch) { klick() })
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -121,9 +130,22 @@ fun Knopf(text: String, bild: Int? = null, gewaehlt: Boolean?, voll: Boolean = f
     ) {
         val farbe = if (an) grund else schrift
         bild?.let { Icon(painterResource(it), null, Modifier.size(20.dp), tint = farbe) }
-        Text(text, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, color = farbe, style = MaterialTheme.typography.titleMedium, maxLines = 1)
     }
 }
+
+/** Hauptknopf in der Farbe der Art. Im Dunkeln die hellere ihrer beiden Farben, sonst verschwindet er im Blatt. */
+@Composable
+fun Artknopf(text: String, art: Schild, modifier: Modifier = Modifier, klick: () -> Unit) {
+    val (dunkler, heller) = listOf(Color(art.farbe), Color(art.schrift)).sortedBy { it.luminance() }
+    val flaeche = if (isSystemInDarkTheme()) heller else Color(art.farbe)
+    CompositionLocalProvider(LocalContentColor provides flaeche, LocalSchildfarbe provides if (flaeche == heller) dunkler else heller) {
+        Knopf(text, gewaehlt = null, voll = true, modifier = modifier, klick = klick)
+    }
+}
+
+/** Oben runde Fläche, die von unten in die Seite ragt. */
+val BLATT = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
 val LocalSchildfarbe = staticCompositionLocalOf { Color.Black }
 
@@ -144,28 +166,31 @@ val Schild.bild get() = when (this) {
 
 /** Arten zur Auswahl, gleich auf Karte und Glücksrad. [mehrere]: Es dürfen mehrere an sein. [zu]: grau und nicht wählbar, mit dem Grund. */
 @Composable
-fun Artenzeile(arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, zu: Map<Schild, String> = emptyMap(), waehlen: (Schild) -> Unit) {
-    val schrift = LocalContentColor.current
+fun Artenzeile(
+    arten: List<Schild>, an: (Schild) -> Boolean, mehrere: Boolean, modifier: Modifier = Modifier, zu: Map<Schild, String> = emptyMap(),
+    aufKarte: Boolean = false, rand: PaddingValues = PaddingValues(horizontal = 16.dp), waehlen: (Schild) -> Unit,
+) {
+    val farben = MaterialTheme.colorScheme
     LazyRow(
         modifier.fillMaxWidth().then(if (mehrere) Modifier else Modifier.selectableGroup()),
-        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = rand, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(arten, key = { it.name }) { s ->
             val gewaehlt = an(s)
-            // Das erste Schild zeigt auf der Karte alle Orte. In seiner eigenen Farbe wäre es auf dem Grund unsichtbar.
             val alle = s == Schild.JETZT
-            val farbe = if (!gewaehlt) schrift else if (alle) Color(s.farbe) else Color(s.schrift)
+            val schrift = if (!gewaehlt) farben.onSurface else if (alle) farben.onPrimary else Color(s.schrift)
+            val grund = if (!gewaehlt) (if (aufKarte) farben.surface else farben.secondaryContainer) else if (alle) farben.primary else Color(s.farbe)
             Row(
-                Modifier.alpha(if (s in zu) 0.5f else 1f).heightIn(min = 48.dp).clip(CircleShape).background(if (!gewaehlt) Color.Transparent else if (alle) schrift else Color(s.farbe))
-                    .border(1.5.dp, schrift, CircleShape)
+                Modifier.alpha(if (s in zu) 0.5f else 1f).then(if (aufKarte) Modifier.shadow(2.dp, CircleShape) else Modifier)
+                    .heightIn(min = 48.dp).clip(CircleShape).background(grund)
                     .then(
                         if (mehrere) Modifier.toggleable(gewaehlt, enabled = s !in zu, role = Role.Switch) { waehlen(s) }
                         else Modifier.selectable(gewaehlt, role = Role.Tab) { waehlen(s) },
-                    ).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ).padding(start = 13.dp, end = 15.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Icon(painterResource(if (alle) R.drawable.ic_alle else s.bild), null, Modifier.size(20.dp), tint = farbe)
-                Text(if (alle) "Alle" else s.titel + zu[s]?.let { ", $it" }.orEmpty(), color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Icon(painterResource(if (alle) R.drawable.ic_alle else s.bild), null, Modifier.size(20.dp), tint = if (gewaehlt || alle) schrift else farben.onSurfaceVariant)
+                Text(if (alle) "Alle" else s.titel + zu[s]?.let { ", $it" }.orEmpty(), color = schrift, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
     }
@@ -204,7 +229,7 @@ fun OrtZeile(t: Treffer, jetzt: LocalDateTime, erkundet: Boolean, klick: () -> U
             )
         }
         Spacer(Modifier.width(12.dp))
-        Text(entfernungText(t.entfernung), style = MaterialTheme.typography.headlineSmall)
+        Text(entfernungText(t.entfernung), style = MaterialTheme.typography.titleMedium)
     }
 }
 

@@ -1,28 +1,38 @@
 package de.aktivitaeten.app
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -87,32 +97,42 @@ class Umkreisspeicher(context: Context) {
 }
 
 /** Wirkt sofort, die Karte dahinter zeigt den Bereich schon. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UmkreisBlatt(u: Umkreis, waehlen: (Umkreis) -> Unit, schliessen: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = schliessen, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        CompositionLocalProvider(LocalSchildfarbe provides MaterialTheme.colorScheme.surfaceContainerLow) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
-                Arrangement.spacedBy(12.dp),
-            ) {
-                Text("Umkreis", style = MaterialTheme.typography.headlineMedium)
-                Text("Karte, „Alle“ und Glücksrad nehmen nur Orte aus diesem Bereich.")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    UMKREISE.forEach { km -> Knopf(km?.let { "$it km" } ?: "Alles", gewaehlt = u.km == km) { waehlen(u.copy(km = km)) } }
+fun FilterBlatt(a: Ansicht, offenUmschalten: () -> Unit, waehlen: (Umkreis) -> Unit, schliessen: () -> Unit) {
+    val u = a.umkreis
+    val farben = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = schliessen, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = BLATT) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text("Was soll die Karte zeigen?", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.headlineSmall)
+            Schalter("Nur was offen hat", "Geschlossenes verschwindet", a.filter.nurOffen) { offenUmschalten() }
+            Schalter("Nur im Ring", "Alles innerhalb der Ringbahn", u.ring) { waehlen(u.copy(ring = it)) }
+            Text("Umkreis", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(CircleShape).border(1.5.dp, farben.outline, CircleShape).selectableGroup()) {
+                UMKREISE.forEachIndexed { i, km ->
+                    val an = u.km == km
+                    if (i > 0) VerticalDivider(thickness = 1.5.dp, color = farben.outline)
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 48.dp).background(if (an) farben.primary else Color.Transparent).selectable(an, role = Role.RadioButton) { waehlen(u.copy(km = km)) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(km?.let { "$it km" } ?: "Alles", color = if (an) farben.onPrimary else farben.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 }
-                Row(
-                    Modifier.fillMaxWidth().toggleable(u.ring, role = Role.Checkbox) { waehlen(u.copy(ring = it)) }.heightIn(min = 56.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                ) {
-                    Checkbox(u.ring, null)
-                    Column {
-                        Text("Nur im Ring", style = MaterialTheme.typography.titleLarge)
-                        Text("Der Bereich endet an der S-Bahn-Ringbahn.", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Knopf("Fertig", gewaehlt = null, voll = true, modifier = Modifier.fillMaxWidth(), klick = schliessen)
+            }
+            CompositionLocalProvider(LocalSchildfarbe provides farben.surface) {
+                Knopf("${orteText(a.treffer.size)} zeigen", gewaehlt = null, voll = true, modifier = Modifier.padding(top = 18.dp).fillMaxWidth().heightIn(min = 52.dp), klick = schliessen)
             }
         }
+    }
+}
+
+@Composable
+private fun Schalter(titel: String, text: String, an: Boolean, umschalten: (Boolean) -> Unit) {
+    val farben = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().toggleable(an, role = Role.Switch, onValueChange = umschalten).heightIn(min = 62.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(titel, style = MaterialTheme.typography.titleLarge)
+            Text(text, color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        Switch(an, null, colors = SwitchDefaults.colors(uncheckedTrackColor = farben.surface, uncheckedThumbColor = farben.outline))
     }
 }

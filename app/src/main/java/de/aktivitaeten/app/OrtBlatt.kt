@@ -49,7 +49,7 @@ fun OrtBlatt(modell: AppModell, ort: Ort, a: Ansicht, modifier: Modifier = Modif
     val erkundet = ort.id in a.gemerkt
     val hoehe = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     Ortskarte(ort, a, a.hier?.let { entfernungText(entfernung(it, ort.punkt)) }.orEmpty(), tipps, Modifier.fillMaxWidth().heightIn(max = hoehe * 0.55f), zu = { modell.detail.value = null }) {
-        Knopf("Loslaufen", gewaehlt = null, voll = true) { loslaufen(ort) }
+        Artknopf("Loslaufen", ort.kategorie.schild) { loslaufen(ort) }
         Knopf(if (erkundet) "Erkundet" else "Speichern", R.drawable.ic_gemerkt, gewaehlt = erkundet) { modell.merken(ort) }
         Knopf("Google Maps") { oeffnen(context, googleMaps(ort)) }
         if (erkundet) Knopf("Ändern") { modell.neu.value = Entwurf(ort = ort) }
@@ -58,17 +58,18 @@ fun OrtBlatt(modell: AppModell, ort: Ort, a: Ansicht, modifier: Modifier = Modif
 
 val KARTE = RoundedCornerShape(20.dp)
 
-/** Karte in der Farbe der Art. Mit [zu] als Blatt: Knöpfe oben, auch morgen, Saison und Notiz. Orte des Gedenkens bleiben ohne Farbe und Bild. */
+/** Karte in der Farbe der Art. Mit [zu] als neutrales Blatt: Knöpfe oben, auch morgen, Saison und Notiz. Orte des Gedenkens bleiben ohne Farbe und Bild. */
 @Composable
 fun Ortskarte(o: Ort, a: Ansicht, ecke: String, tipps: List<String>, modifier: Modifier = Modifier.fillMaxSize(), zu: (() -> Unit)? = null, knoepfe: @Composable () -> Unit) {
     val ausfuehrlich = zu != null
     val schild = o.kategorie.schild
     val ruhig = o.kiez?.ruhig == true
-    val farbe = if (ruhig) LocalContentColor.current else Color(schild.farbe)
-    val papier = if (ruhig) LocalSchildfarbe.current else Color(schild.schrift)
+    val farben = MaterialTheme.colorScheme
+    val farbe = if (ausfuehrlich) farben.onSurface else if (ruhig) LocalContentColor.current else Color(schild.farbe)
+    val papier = if (ausfuehrlich) farben.surface else if (ruhig) LocalSchildfarbe.current else Color(schild.schrift)
     CompositionLocalProvider(LocalContentColor provides farbe, LocalSchildfarbe provides papier) {
         Column(
-            modifier.clip(KARTE).background(papier).verticalScroll(rememberScrollState()).padding(if (ruhig && !ausfuehrlich) 0.dp else 18.dp),
+            modifier.clip(if (ausfuehrlich) BLATT else KARTE).background(papier).verticalScroll(rememberScrollState()).padding(if (ruhig && !ausfuehrlich) 0.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -98,7 +99,7 @@ fun Ortskarte(o: Ort, a: Ansicht, ecke: String, tipps: List<String>, modifier: M
             if (o.id in a.gemerkt) Text("Erkundet und empfohlen")
             o.info?.let { Text(it, maxLines = if (ausfuehrlich) 12 else 5, overflow = TextOverflow.Ellipsis) }
             if (ausfuehrlich) o.saison?.let { Saisoninfo(it) }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), 1.5.dp, farbe)
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), 1.5.dp, if (ausfuehrlich) farben.secondaryContainer else farbe)
             Text(if (ruhig) "Vor Ort" else "Empfehlung", style = MaterialTheme.typography.titleLarge)
             tipps.forEach { Text(it) }
             o.kiez?.let { Quellen(it.quellen) }

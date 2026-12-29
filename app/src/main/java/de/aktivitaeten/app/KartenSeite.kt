@@ -3,179 +3,213 @@ package de.aktivitaeten.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Die Startseite: oben die Karte, darunter Auswahl und Vorschlag oder die Details zum angetippten Ort. */
+/** Die Startseite: oben die Karte mit der Auswahl, darunter das Blatt mit dem Vorschlag oder den Details zum angetippten Ort. */
 @Composable
 fun KartenSeite(
     modell: AppModell, a: Ansicht, laden: Ladestand, detail: Ort?, erlaubt: Boolean, erlauben: () -> Unit,
     oeffne: (Seite) -> Unit, loslaufen: (Ort) -> Unit,
 ) {
-    var umkreisOffen by rememberSaveable { mutableStateOf(false) }
+    var filterOffen by rememberSaveable { mutableStateOf(false) }
+    val tour by modell.tour.collectAsStateWithLifecycle()
+    // Groß auf der Karte steht nur der Ort, um den es im Blatt geht.
+    val gross = detail ?: a.ziel?.ort.takeIf { tour == null && !a.einladen }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Karte(modell, a, laden, detail, Modifier.fillMaxSize())
-            Row(Modifier.statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AufKarte { Offenknopf(a.filter.nurOffen, modell::nurOffeneUmschalten) }
-                AufKarte { Knopf("Ort", gewaehlt = null, modifier = Modifier.semantics { contentDescription = "Ort eintragen" }) { modell.neu.value = Entwurf() } }
-                // Die Auswahl steht am Knopf, sonst wirken fehlende Orte wie gelöscht.
-                AufKarte {
-                    Knopf(
-                        a.umkreis.text.ifEmpty { "Umkreis" }, gewaehlt = null, voll = a.umkreis.aktiv,
-                        modifier = Modifier.semantics { contentDescription = if (a.umkreis.aktiv) "Umkreis ändern: ${a.umkreis.text}" else "Umkreis wählen" },
-                    ) { umkreisOffen = true }
-                }
+            // Die Karte reicht bis hinter die runden Ecken des Blatts.
+            Karte(modell, a, laden, gross, detail, Modifier.fillMaxSize().layout { m, c ->
+                val karte = m.measure(c.copy(minHeight = c.maxHeight + 24.dp.roundToPx(), maxHeight = c.maxHeight + 24.dp.roundToPx()))
+                layout(karte.width, c.maxHeight) { karte.place(0, 0) }
+            })
+            Row(Modifier.statusBarsPadding().padding(top = 8.dp)) {
+                Filterknopf(a) { filterOffen = true }
+                Artenzeile(
+                    (listOf(Schild.JETZT) + a.leiste + a.filter.schild).distinct(), { it == a.filter.schild }, mehrere = false,
+                    aufKarte = true, rand = PaddingValues(start = 8.dp, end = 12.dp, bottom = 8.dp), waehlen = modell::schildWaehlen,
+                )
             }
+            Rundknopf(R.drawable.ic_plus, "Ort eintragen", Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 74.dp)) { modell.neu.value = Entwurf() }
             Quellenzeile(Modifier.align(Alignment.BottomStart))
         }
-        if (detail != null) {
-            OrtBlatt(modell, detail, a, loslaufen = loslaufen)
-        } else {
-            Artenzeile((listOf(Schild.JETZT) + a.leiste + a.filter.schild).distinct(), { it == a.filter.schild }, mehrere = false, Modifier.padding(vertical = 10.dp), waehlen = modell::schildWaehlen)
-            ladehinweis(laden, a.umkreis)?.let { Text(it, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall) }
-            Vorschlagskarte(modell, a, laden, erlaubt, erlauben, { umkreisOffen = true }, oeffne)
-        }
+        if (detail != null) OrtBlatt(modell, detail, a, loslaufen = loslaufen)
+        else Vorschlagsblatt(modell, a, tour, laden, erlaubt, erlauben, { filterOffen = true }, oeffne)
     }
-    if (umkreisOffen) UmkreisBlatt(a.umkreis, modell::umkreisSetzen) { umkreisOffen = false }
+    if (filterOffen) FilterBlatt(a, modell::nurOffeneUmschalten, modell::umkreisSetzen) { filterOffen = false }
 }
 
-/** Knöpfe direkt auf der Karte brauchen einen Grund, sonst liest man sie nicht. */
+/** Runder Knopf auf der Karte. */
 @Composable
-private fun AufKarte(knopf: @Composable () -> Unit) = Surface(shape = CircleShape, color = LocalSchildfarbe.current, contentColor = LocalContentColor.current, content = knopf)
+fun Rundknopf(bild: Int, text: String, modifier: Modifier = Modifier, klick: () -> Unit) =
+    Surface(klick, modifier.size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+        Box(contentAlignment = Alignment.Center) { Icon(painterResource(bild), text, Modifier.size(24.dp)) }
+    }
 
-/** Uhr statt Text; eingeschaltet sind die Farben umgedreht. */
+/** Der rote Punkt zeigt, dass etwas ausgeblendet ist, sonst wirken fehlende Orte wie gelöscht. */
 @Composable
-private fun Offenknopf(an: Boolean, klick: () -> Unit) {
-    val schrift = LocalContentColor.current
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).background(if (an) schrift else Color.Transparent).border(1.5.dp, schrift, CircleShape)
-            .toggleable(an, role = Role.Switch) { klick() },
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(R.drawable.ic_jetzt), "Nur offene zeigen", Modifier.size(24.dp), tint = if (an) LocalSchildfarbe.current else schrift) }
+private fun Filterknopf(a: Ansicht, klick: () -> Unit) = Box(Modifier.padding(start = 12.dp)) {
+    val an = listOfNotNull("nur Offenes".takeIf { a.filter.nurOffen }, a.umkreis.text.ifEmpty { null }).joinToString()
+    Rundknopf(R.drawable.ic_filter, "Filter", Modifier.semantics { stateDescription = an.ifEmpty { "aus" } }, klick)
+    if (an.isNotEmpty()) Box(
+        Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp).size(12.dp).background(Color(Schild.ESSEN.farbe), CircleShape)
+            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+    )
 }
 
-/** Vorgeschriebene Nennung der Datenquellen, immer sichtbar. */
+private val QUELLEN = listOf(
+    Quelle("© OpenStreetMap-Mitwirkende", "https://www.openstreetmap.org/copyright"), Quelle("© OpenMapTiles", "https://openmaptiles.org/"),
+    Quelle("OpenFreeMap", "https://openfreemap.org/"), Quelle("kulturdaten.berlin", "https://kulturdaten.berlin/"),
+)
+
+/** Vorgeschriebene Nennung der Datenquellen: OpenStreetMap immer sichtbar, alle weiteren per Tipp. */
 @Composable
 private fun Quellenzeile(modifier: Modifier) {
-    val context = LocalContext.current
-    Text(
-        "© OpenStreetMap, OpenMapTiles, OpenFreeMap, kulturdaten.berlin",
-        modifier.padding(start = 8.dp, end = 88.dp, bottom = 8.dp).background(LocalSchildfarbe.current, RoundedCornerShape(6.dp))
-            .clickable { oeffnen(context, "https://www.openstreetmap.org/copyright") }.padding(horizontal = 8.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.bodySmall,
+    var offen by rememberSaveable { mutableStateOf(false) }
+    Box(modifier.padding(start = 8.dp).clickable(onClickLabel = "Alle Quellen zeigen") { offen = true }.heightIn(min = 48.dp), contentAlignment = Alignment.BottomStart) {
+        Text(
+            "© OpenStreetMap", Modifier.padding(bottom = 8.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+        )
+    }
+    if (offen) AlertDialog(
+        onDismissRequest = { offen = false }, title = { Text("Karte und Daten") }, text = { Column { Quellen(QUELLEN) } },
+        confirmButton = { TextButton({ offen = false }) { Text("Schließen") } },
     )
 }
 
 /** Ein Vorschlag, ein Tipper zum Loslaufen. Eine laufende Tour geht vor. */
 @Composable
-private fun Vorschlagskarte(modell: AppModell, a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, umkreisWaehlen: () -> Unit, oeffne: (Seite) -> Unit) {
-    val tour by modell.tour.collectAsStateWithLifecycle()
-    val t = tour
+private fun Vorschlagsblatt(
+    modell: AppModell, a: Ansicht, tour: Tour?, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Unit, filterZeigen: () -> Unit, oeffne: (Seite) -> Unit,
+) {
     val ziel = a.ziel
     val art = a.filter.schild
+    val hinweis = ladehinweis(laden, a.umkreis)
     when {
-        t != null -> Kasten(
-            Schild.HEUTE, "Deine Tour läuft: Station ${t.stelle + 1} von ${t.stationen.size}",
-            if (t.aufgedeckt) t.station.name else "Ziel geheim", "Weiterlaufen", kurz = "Tour: Station ${t.stelle + 1} von ${t.stationen.size}", modell = modell,
-        ) { oeffne(Seite.TOUR) }
-        a.hier == null && !erlaubt -> Kasten(null, "Wo bist du gerade?", "Dein genauer Standort bleibt auf dem Handy.", "Standort erlauben", klick = erlauben)
-        a.hier == null -> Kasten(null, "Standort wird gesucht …", "Geht am schnellsten draußen oder am Fenster. Ist der Standort am Handy eingeschaltet?")
-        a.ohneEigene && art == Schild.JETZT -> Kasten(
-            null, "Wo gehst du gern hin?", "Bars, Cafés, Essen und Spätis erscheinen hier, sobald du sie einträgst.", "Ersten Ort eintragen",
-        ) { modell.neu.value = Entwurf() }
-        a.ringFern && ziel == null -> Kasten(
-            null, NICHT_IM_RING, "Dein Umkreis von ${a.umkreis.km} km reicht nicht bis in den Ring.", "Ganzen Ring zeigen", kurz = NICHT_IM_RING, modell = modell,
-        ) { modell.umkreisSetzen(Umkreis(ring = true)) }
-        ziel == null && a.umkreis.aktiv && !laden.laedt && !laden.stadtLaedt -> Kasten(
-            null, if (art == Schild.JETZT) "Nichts offen im Umkreis" else art.titel, leerText(art, laden, a), "Umkreis ändern", kurz = "Nichts im Umkreis", modell = modell, klick = umkreisWaehlen,
-        )
-        ziel == null -> Kasten(null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden, a), kurz = if (art == Schild.JETZT) "Noch keine Idee" else art.titel, modell = modell)
-        // Was zu hat, bekommt kein „Loslaufen“.
-        !ziel.ort.lohntJetzt(a.jetzt) -> Kasten(
-            ziel.ort.kategorie.schild,
-            when {
-                ziel.ort.termine.isNotEmpty() -> "Demnächst"
-                ziel.ort.status(a.jetzt) == Status.ZU -> "${ziel.ort.kategorie.titel}: Hat gerade zu"
-                else -> "${ziel.ort.kategorie.titel}: Hat wohl gerade zu"
-            },
-            "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}, ${ziel.ort.oeffnet(a.jetzt) ?: statusText(ziel.ort, a.jetzt)}", "Details",
-            { modell.detail.value = ziel.ort }, (if (ziel.ort.termine.isEmpty()) "Zu: " else "") + "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}", modell,
-        ) { modell.detail.value = ziel.ort }
-        else -> Kasten(
-            ziel.ort.kategorie.schild,
-            if (a.idee != null) "Passt jetzt: ${a.idee.titel}" else ziel.ort.kategorie.titel,
-            "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}, ${statusText(ziel.ort, a.jetzt)}", "Loslaufen",
-            { modell.detail.value = ziel.ort }, "${ziel.ort.name}, ${entfernungText(ziel.entfernung)}", modell,
-        ) { oeffne(Seite.KOMPASS) }
+        tour != null -> Blatt(
+            modell, "Deine Tour läuft", if (tour.aufgedeckt) tour.station.name else "Ziel geheim", "Station ${tour.stelle + 1} von ${tour.stationen.size}", hinweis,
+        ) { Artknopf("Weiterlaufen", Schild.HEUTE, HAUPTKNOPF.weight(1f)) { oeffne(Seite.TOUR) } }
+        a.hier == null && !erlaubt -> Blatt(null, null, "Wo bist du gerade?", "Dein genauer Standort bleibt auf dem Handy.", hinweis) { Hauptknopf("Standort erlauben", klick = erlauben) }
+        a.hier == null -> Blatt(null, null, "Standort wird gesucht …", "Geht am schnellsten draußen oder am Fenster. Ist der Standort am Handy eingeschaltet?", hinweis)
+        a.einladen -> Blatt(null, null, "Wo gehst du gern hin?", "Bars, Cafés, Essen und Spätis erscheinen hier, sobald du sie einträgst.", hinweis) {
+            Hauptknopf("Ersten Ort eintragen") { modell.neu.value = Entwurf() }
+        }
+        a.ringFern && ziel == null -> Blatt(modell, null, NICHT_IM_RING, "Dein Umkreis von ${a.umkreis.km} km reicht nicht bis in den Ring.", hinweis) {
+            Hauptknopf("Ganzen Ring zeigen") { modell.umkreisSetzen(Umkreis(ring = true)) }
+        }
+        ziel == null && a.umkreis.aktiv && !laden.laedt && !laden.stadtLaedt -> Blatt(
+            modell, if (art == Schild.JETZT) null else art.titel, if (art == Schild.JETZT) "Nichts offen im Umkreis" else "Nichts im Umkreis", leerText(art, laden, a), hinweis,
+        ) { Hauptknopf("Umkreis ändern", klick = filterZeigen) }
+        ziel == null -> Blatt(modell, null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden, a), hinweis)
+        else -> {
+            val o = ziel.ort
+            val offen = o.lohntJetzt(a.jetzt)
+            val zeile = when {
+                offen -> a.idee?.let { "Passt jetzt: ${it.titel}" } ?: o.kategorie.titel
+                o.termine.isNotEmpty() -> "Demnächst"
+                else -> "${o.kategorie.titel}, hat ${if (o.status(a.jetzt) == Status.ZU) "" else "wohl "}gerade zu"
+            }
+            val zeit = o.offenBis(a.jetzt) ?: o.oeffnet(a.jetzt) ?: statusText(o, a.jetzt)
+            val details = { modell.detail.value = o }
+            Blatt(modell, zeile, o.name, "${entfernungText(ziel.entfernung)} entfernt, $zeit", hinweis, details) {
+                // Was zu hat, bekommt kein „Loslaufen“.
+                if (offen) Artknopf("Loslaufen", o.kategorie.schild, HAUPTKNOPF.weight(1f)) { oeffne(Seite.KOMPASS) }
+                else Knopf("Details", gewaehlt = null, modifier = HAUPTKNOPF.weight(1f), klick = details)
+                if (a.nochEiner) Knopf(art.andere, gewaehlt = null, modifier = HAUPTKNOPF, klick = modell::andereIdee)
+            }
+        }
     }
 }
 
-/** [schild] null: neutral weiß, solange es keinen Vorschlag gibt. Mit [kurz] lässt er sich auf diese eine Zeile verkleinern. */
+private val HAUPTKNOPF = Modifier.heightIn(min = 52.dp)
+
 @Composable
-private fun Kasten(
-    schild: Schild?, titel: String, text: String, knopf: String? = null, details: (() -> Unit)? = null, kurz: String? = null, modell: AppModell? = null,
-    klick: () -> Unit = {},
+private fun RowScope.Hauptknopf(text: String, klick: () -> Unit) = Knopf(text, gewaehlt = null, voll = true, modifier = HAUPTKNOPF.weight(1f), klick = klick)
+
+/** Beschriftung für den nächsten Vorschlag derselben Art. */
+private val Schild.andere get() = when (this) {
+    Schild.JETZT -> "Andere Idee"
+    Schild.SPAETI -> "Anderer Späti"
+    Schild.BAR -> "Andere Bar"
+    Schild.ESSEN -> "Anderes Lokal"
+    Schild.CAFE -> "Anderes Café"
+    Schild.EIS -> "Andere Eisbahn"
+    else -> "Anderer Ort"
+}
+
+/** Mit [modell] lässt es sich am Griff auf den [titel] verkleinern. [hinweis]: wenn beim Laden etwas fehlt. */
+@Composable
+private fun Blatt(
+    modell: AppModell?, zeile: String?, titel: String, text: String, hinweis: String?, details: (() -> Unit)? = null, knoepfe: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val klein = kurz != null && modell?.kastenKlein == true
-    val grund = Color(schild?.farbe ?: Schild.JETZT.schrift)
-    CompositionLocalProvider(LocalSchildfarbe provides grund) {
-        Flaeche(grund, Color(schild?.schrift ?: Schild.JETZT.farbe), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).clip(KARTE)) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = if (klein) 2.dp else 14.dp), Arrangement.spacedBy(10.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().then(if (details != null) Modifier.clickable(onClickLabel = "Details öffnen", onClick = details) else Modifier),
-                    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        if (klein) {
-                            Text(kurz, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        } else {
-                            Text(titel, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(text, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    schild?.let { Icon(painterResource(it.bild), null, Modifier.size(if (klein) 24.dp else 32.dp)) }
-                    if (kurz != null && modell != null) IconButton({ modell.kastenKlein = !klein }, Modifier.align(if (klein) Alignment.CenterVertically else Alignment.Top)) {
-                        Icon(painterResource(R.drawable.ic_pfeil), if (klein) "Vergrößern" else "Verkleinern", Modifier.rotate(if (klein) 180f else 0f))
-                    }
-                }
-                if (!klein) knopf?.let { Knopf(it, gewaehlt = null, voll = true, modifier = Modifier.fillMaxWidth(), klick = klick) }
+    val farben = MaterialTheme.colorScheme
+    val klein = modell?.kastenKlein == true
+    val schwelle = with(LocalDensity.current) { 24.dp.toPx() }
+    var gezogen by remember { mutableFloatStateOf(0f) }
+    val ziehen = if (modell == null) Modifier else Modifier.draggable(
+        rememberDraggableState { gezogen += it }, Orientation.Vertical, onDragStarted = { gezogen = 0f },
+        onDragStopped = { if (gezogen > schwelle) modell.kastenKlein = true else if (gezogen < -schwelle) modell.kastenKlein = false },
+    )
+    Box(Modifier.fillMaxWidth().background(farben.surface, BLATT).then(ziehen)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = if (klein) 6.dp else 14.dp)) {
+            if (!klein) zeile?.let { Text(it, color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            Column(
+                (if (details == null) Modifier else Modifier.clickable(onClickLabel = "Details öffnen", onClick = details)).fillMaxWidth().heightIn(min = 48.dp),
+                Arrangement.Center,
+            ) {
+                Text(titel, style = if (klein) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, maxLines = if (klein) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (!klein) Text(text, Modifier.padding(top = 2.dp), color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
+            hinweis?.let { Text(it, Modifier.padding(top = 6.dp), color = farben.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            if (!klein && knoepfe != null) Row(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), content = knoepfe)
         }
+        if (modell != null) Box(
+            Modifier.fillMaxWidth().height(if (klein) 22.dp else 40.dp)
+                .clickable(null, null, role = Role.Button) { modell.kastenKlein = !klein }
+                .semantics { contentDescription = if (klein) "Vorschlag vergrößern" else "Vorschlag verkleinern" },
+            contentAlignment = Alignment.TopCenter,
+        ) { Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(farben.onSurfaceVariant.copy(alpha = 0.45f), CircleShape)) }
     }
 }
