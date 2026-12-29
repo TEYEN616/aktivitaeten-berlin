@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/kopf.png" width="100%" alt="Aktivitäten: Einfach loslaufen statt Karten lesen. Android-App für Berlin"></h1>
+<h1 align="center"><img src="docs/kopf.png" width="100%" alt="Umme Ecke: Einfach loslaufen. Android-App für Berlin. Daneben die Startseite mit Karte und Vorschlag und der Kompass mit Abbiegepfeil"></h1>
 
 <div align="center">
 
@@ -12,16 +12,17 @@
 
 ## Eine Farbe pro Art
 
-<img src="docs/bilder/arten.png" width="100%" alt="Farbige Felder: Späti gelb, Essen rot, Bar lila, Café braun, Kultur violett, Natur hellgrün, Spiel und Sauna orange, Eislaufen hellblau, Baden petrol">
+<img src="docs/bilder/arten.png" width="100%" alt="Farbige Felder: Späti gelb, Essen rot, Bar lila, Café braun, Kultur violett, Natur hellgrün, Spiel orange, Eislaufen hellblau, Baden petrol">
 
 Ein Pfeil, immer nur der nächste Schritt, keine Kosten. Eislaufen und Baden erscheinen nur, wenn die Jahreszeit passt.
 
 ## Was die App kann
 
 <table>
-<tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Wohin jetzt?</b><br>Beim Öffnen ein Vorschlag, der zu Uhrzeit und Jahreszeit passt. Einmal tippen und loslaufen.</td></tr>
-<tr><td><img src="docs/bilder/offen.svg" width="56" alt=""></td><td><b>Nur Offenes</b><br>Die App schlägt nichts vor, was gerade geschlossen hat. Orte mit unbekannten Zeiten kommen zuletzt. Späti, Essen, Café und Bar stehen nur zur Wahl, wenn es im Umkreis von 5 km etwas Passendes gibt.</td></tr>
+<tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Ein Vorschlag, ein Tipper</b><br>Unter der Karte steht, was zu Uhrzeit und Jahreszeit passt. „Loslaufen“ genügt. Ein Tipp auf „Alle“ zeigt etwas anderes.</td></tr>
+<tr><td><img src="docs/bilder/offen.svg" width="56" alt=""></td><td><b>Nur Offenes</b><br>Die App schickt dich nirgendwohin, wo gerade zu ist. Bei geschlossenen Orten steht, wann sie wieder öffnen.</td></tr>
 <tr><td><img src="docs/bilder/weg.svg" width="56" alt=""></td><td><b>Wegführung</b><br>„300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass.</td></tr>
+<tr><td><img src="docs/bilder/orte.svg" width="56" alt=""></td><td><b>Deine Orte</b><br>Spätis, Bars, Cafés und Essen trägst du selbst ein. So stehen dort nur Orte, die du gut findest. Sie bleiben auf deinem Handy und lassen sich als Datei sichern.</td></tr>
 <tr><td><img src="docs/bilder/heute.svg" width="56" alt=""></td><td><b>Heute los</b><br>Veranstaltungen in Berlin.</td></tr>
 <tr><td><img src="docs/bilder/rad.svg" width="56" alt=""></td><td><b>Glücksrad</b><br>Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast.</td></tr>
 <tr><td><img src="docs/bilder/tour.svg" width="56" alt=""></td><td><b>Zufallstour</b><br>Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Karte mit Infos und Empfehlung auf.</td></tr>
