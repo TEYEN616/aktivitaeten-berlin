@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -66,12 +65,11 @@ import androidx.core.view.WindowCompat
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** Das Bild, sonst der Anfangsbuchstabe auf der eigenen Farbe. */
+/** Das Bild, sonst der Anfangsbuchstabe auf Gelb. */
 @Composable
 fun Profilbild(p: Profil, bild: Bitmap?, stil: TextStyle, modifier: Modifier) {
-    val grund = Color(p.farbe)
-    val schrift = if (grund.luminance() > 0.3f) Color(Schild.JETZT.farbe) else Color.White
-    Box(modifier.background(grund), contentAlignment = Alignment.Center) {
+    val schrift = Color(Schild.JETZT.farbe)
+    Box(modifier.background(Color(0xFFFFC400)), contentAlignment = Alignment.Center) {
         if (bild != null) Image(bild.asImageBitmap(), "Profilbild", Modifier.fillMaxSize())
         else if (p.name.isEmpty()) Icon(painterResource(R.drawable.ic_profil), "Profilbild", Modifier.fillMaxSize(0.5f), tint = schrift)
         else Text(p.name.take(1).uppercase(), color = schrift, style = stil)

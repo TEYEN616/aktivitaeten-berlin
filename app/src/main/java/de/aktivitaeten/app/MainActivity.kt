@@ -15,7 +15,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,8 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,17 +99,18 @@ private fun App(modell: AppModell) {
     BackHandler(detail != null) { modell.detail.value = null }
     val loslaufen = { ort: Ort -> oeffne(Seite.KOMPASS); modell.zielSetzen(ort) }
 
-    val schild = if (seite == Seite.KOMPASS) ansicht.farbschild else Schild.JETZT
-    val grund by animateColorAsState(Color(schild.farbe), tween(350), label = "grund")
-    val schrift by animateColorAsState(Color(schild.schrift), tween(350), label = "schrift")
+    // Nur der Kompass ist vollflächig farbig.
+    val schild = ansicht.farbschild.takeIf { seite == Seite.KOMPASS }
+    val farben = MaterialTheme.colorScheme
+    val grund by animateColorAsState(schild?.let { Color(it.farbe) } ?: farben.surface, tween(350), label = "grund")
+    val schrift by animateColorAsState(schild?.let { Color(it.schrift) } ?: farben.onSurface, tween(350), label = "schrift")
 
-    val dunkel = isSystemInDarkTheme()
     val fenster = LocalActivity.current?.window
-    val schriftDunkel = Color(schild.schrift).luminance() < 0.5f
-    LaunchedEffect(seite, schriftDunkel, dunkel) {
+    val schriftDunkel = (schild?.let { Color(it.schrift) } ?: farben.onSurface).luminance() < 0.5f
+    LaunchedEffect(schriftDunkel) {
         fenster?.let {
             val leisten = WindowCompat.getInsetsController(it, it.decorView)
-            leisten.isAppearanceLightStatusBars = if (seite == Seite.KARTE) !dunkel else schriftDunkel
+            leisten.isAppearanceLightStatusBars = schriftDunkel
             leisten.isAppearanceLightNavigationBars = schriftDunkel
         }
     }
@@ -130,8 +132,9 @@ private fun App(modell: AppModell) {
                     }
                     if (blatt != null) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(null, null, onClickLabel = "Schließen") { modell.detail.value = null })
-                        val unten = Modifier.align(Alignment.BottomCenter)
-                        OrtBlatt(modell, blatt, ansicht, if (seite == Seite.KOMPASS) unten.navigationBarsPadding() else unten, loslaufen)
+                        Box(Modifier.align(Alignment.BottomCenter).background(farben.surface, BLATT).then(if (seite == Seite.KOMPASS) Modifier.navigationBarsPadding() else Modifier)) {
+                            OrtBlatt(modell, blatt, ansicht, loslaufen = loslaufen)
+                        }
                     }
                 }
                 if (seite != Seite.KOMPASS) Leiste(seite, oeffne)
@@ -150,18 +153,21 @@ private fun App(modell: AppModell) {
 
 /** Steht auf jeder Seite außer dem Kompass. „Karte“ führt immer zur Startseite. */
 @Composable
-private fun Leiste(seite: Seite, oeffne: (Seite) -> Unit) {
-    val schrift = LocalContentColor.current
-    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup()) {
+private fun Leiste(seite: Seite, oeffne: (Seite) -> Unit) = Column {
+    val farben = MaterialTheme.colorScheme
+    HorizontalDivider(color = farben.secondaryContainer)
+    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp).selectableGroup()) {
         (Seite.entries - Seite.KOMPASS).forEach { s ->
             val an = s == seite
-            val farbe = if (an) LocalSchildfarbe.current else schrift
+            val farbe = if (an) farben.onSurface else farben.onSurfaceVariant
             Column(
-                Modifier.weight(1f).clip(KARTE).background(if (an) schrift else Color.Transparent).selectable(an, role = Role.Tab) { oeffne(s) }.padding(vertical = 6.dp),
+                Modifier.weight(1f).clip(KARTE).selectable(an, role = Role.Tab) { oeffne(s) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(painterResource(s.bild), null, Modifier.size(24.dp), tint = farbe)
-                Text(s.titel, color = farbe, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Box(Modifier.size(60.dp, 32.dp).background(if (an) farben.secondaryContainer else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(s.bild), null, Modifier.size(24.dp), tint = farbe)
+                }
+                Text(s.titel, color = farbe, style = MaterialTheme.typography.labelMedium, fontWeight = if (an) FontWeight.SemiBold else null, maxLines = 1)
             }
         }
     }

@@ -67,12 +67,18 @@ data class Ansicht(
     val flaeche: List<Punkt> = emptyList(),
     /** Auswahl auf der Karte: auch Arten, die es nur außerhalb des Umkreises gibt. */
     val leiste: List<Schild> = emptyList(),
+    /** Ist eine Art gewählt: alle anderen Orte, als kleine Punkte auf der Karte. */
+    val andere: List<Treffer> = emptyList(),
+    /** Es gibt noch einen anderen Vorschlag als den gezeigten. */
+    val nochEiner: Boolean = false,
 ) {
     /** Farbe des Bildschirms. */
     val farbschild get() = when {
         gewaehlt || filter.schild == Schild.JETZT -> ziel?.ort?.kategorie?.schild ?: Schild.JETZT
         else -> filter.schild
     }
+    /** Statt eines Vorschlags hilft das Blatt beim ersten eigenen Ort. */
+    val einladen get() = ohneEigene && filter.schild == Schild.JETZT
     /** Der Umkreis reicht nicht bis in den Ring. */
     val ringFern get() = umkreis.ring && hier != null && flaeche.isEmpty()
 }
@@ -440,6 +446,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     suspend fun ortEmpfehlungen(o: Ort): List<String> =
         withContext(Dispatchers.Default) { empfehlungen(o, alleOrte(), tour.value, LocalDateTime.now(), merker()) }
 
+    /** „Alle“ wechselt durch die Arten, eine gewählte Art durch ihre Orte. */
+    fun andereIdee() = if (filter.value.schild == Schild.JETZT) schildWaehlen(Schild.JETZT) else naechstesZiel()
+
     fun naechstesZiel() = zielwahl.update { Zielwahl(it.index + 1) }
 }
 
@@ -473,5 +482,9 @@ fun rechnen(b: Bestand, ringlinie: List<Punkt>, hier: Punkt?, filter: Filter, wa
         radfelder(orte, merker, hier, jetzt), artenJetzt(orte, merker, hier, jetzt), arten, tourArten(ohneStadt, merker, hier, jetzt),
         alle.isNotEmpty() && gemerkt.isEmpty() && wahl.gezeigt.isEmpty(),
         umkreis, flaeche(umkreis, hier, ringlinie), (if (umkreis.aktiv) alleArten(ueberall, merker, hier, jetzt) else arten).map { it.schild },
+        if (filter.schild == Schild.JETZT) emptyList() else treffer.mapTo(HashSet()) { it.ort.id }.let { da ->
+            filtern(orte, hier, filter.copy(schild = Schild.JETZT), jetzt, merker).filter { it.ort.id !in da }
+        },
+        arten.filter { if (filter.schild == Schild.JETZT) it.schild != Schild.GEMERKT else it.schild == filter.schild }.flatMap { it.orte }.distinctBy { it.ort.id }.size > 1,
     )
 }

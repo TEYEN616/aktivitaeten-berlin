@@ -145,6 +145,19 @@ data class Ort(
         return null
     }
 
+    /** Zum Beispiel „offen bis 23 Uhr“; null, wenn der Ort nicht offen ist oder das Ende nicht feststeht. */
+    fun offenBis(jetzt: LocalDateTime): String? {
+        if (status(jetzt) != Status.OFFEN || termine.isNotEmpty() || immerOffen) return null
+        val heute = jetzt.toLocalDate()
+        val minute = jetzt.hour * 60 + jetzt.minute
+        // Nach Mitternacht kann noch die Zeit von gestern gelten.
+        val s = listOf(0, 1).flatMap { n -> zeitenAm(heute.minusDays(n.toLong()))?.spannen(heute.minusDays(n.toLong())).orEmpty().map { it.copy(start = it.start - n * 24 * 60, ende = it.ende - n * 24 * 60) } }
+            .filter { minute >= it.start && minute < it.ende }.maxByOrNull { it.ende } ?: return null
+        // Geht es am nächsten Tag um 0 Uhr weiter, ist 24 Uhr nicht das Ende.
+        if (s.ende == 24 * 60 && zeitenAm(heute.plusDays(1))?.spannen(heute.plusDays(1)).orEmpty().any { it.start == 0 }) return null
+        return "offen bis ${uhr(s.ende)} Uhr" + if (s.offen) " oder länger" else ""
+    }
+
     fun heuteText(tag: LocalDate): String {
         if (immerOffen) return "immer offen"
         val s = saison
