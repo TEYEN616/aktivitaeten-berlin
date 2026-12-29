@@ -48,19 +48,21 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 - Die Karte ist die Startseite. Unten stehen immer Karte, Rad, Tour und Profil, nur beim Kompass nicht.
 - „Loslaufen“ öffnet überall den Kompass mit einem festen Ziel, „Zur Karte“ beendet ihn. Die Zurück-Geste führt von jeder Seite zur Karte.
 - Ort-Details sind ein Blatt über der Seite, von der man kommt. Die Zurück-Geste schließt zuerst das Blatt.
-- Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station. Der Pfeil verkleinert ihn auf eine Zeile.
-- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alle Arten.
-- Hat eine Art gerade nichts offen, steht im Kasten „Hat gerade zu“ mit der nächsten Öffnung und „Details“ statt „Loslaufen“.
+- Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station. Tippen oder Ziehen am Griff verkleinert ihn auf den Namen.
+- „Andere Idee“ oder ein Wisch zur Seite bringt den nächsten Vorschlag, bei gewählter Art den nächsten Ort („Andere Bar“).
+- Jeder Tipp auf „Alle“ oder „Andere Idee“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alle Arten. Ist eine Art gewählt, werden die anderen zu kleinen Punkten.
+- Hat eine Art gerade nichts offen, steht im Blatt „hat gerade zu“ mit der nächsten Öffnung und „Details“ statt „Loslaufen“.
 - Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
 
 ## Umkreis und Ring
 
-Der Knopf „Umkreis“ auf der Karte wählt 1, 2, 5, 10 km oder „Alles“, dazu „Nur im Ring“. Die Auswahl bleibt gespeichert und steht am Knopf.
+Der runde Filterknopf oben links auf der Karte öffnet „Nur was offen hat“, „Nur im Ring“ und den Umkreis: 1, 2, 5, 10 km oder „Alles“.
+Ring und Umkreis bleiben gespeichert. Ein roter Punkt am Knopf zeigt, dass ein Filter an ist.
 
 - Gerechnet wird Luftlinie ab dem Standort. Die blaue Fläche endet bei „Nur im Ring“ an der Ringbahn. „Alles“ mit „Nur im Ring“ ist der ganze Ring.
 - Karte, „Alle“ und Glücksrad nehmen nur Orte aus der Fläche, auch bei eigenen Orten. Die Tour bleibt davon unberührt.
 - Arten, die es nur außerhalb gibt, bleiben in der Leiste. Am Rad stehen sie grau mit „nicht im Umkreis“.
-- Reicht der Umkreis nicht bis in den Ring, bietet der Kasten „Ganzen Ring zeigen“ an.
+- Reicht der Umkreis nicht bis in den Ring, bietet das Blatt „Ganzen Ring zeigen“ an.
 - Die Ringlinie liegt als `assets/ringbahn.txt` bei: einmalig aus OpenStreetMap (Linie S41), auf 5 m vereinfacht.
 
 ## Was erscheint und was vorgeschlagen wird
