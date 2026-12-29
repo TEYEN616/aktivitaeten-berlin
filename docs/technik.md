@@ -49,7 +49,7 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 - „Loslaufen“ öffnet überall den Kompass mit einem festen Ziel, „Zur Karte“ beendet ihn. Die Zurück-Geste führt von jeder Seite zur Karte.
 - Ort-Details sind ein Blatt über der Seite, von der man kommt. Die Zurück-Geste schließt zuerst das Blatt.
 - Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station. Der Pfeil verkleinert ihn auf eine Zeile.
-- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alles.
+- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alle Arten.
 - Hat eine Art gerade nichts offen, steht im Kasten „Hat gerade zu“ mit der nächsten Öffnung und „Details“ statt „Loslaufen“.
 - Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
 
@@ -65,13 +65,13 @@ Der Knopf „Umkreis“ auf der Karte wählt 1, 2, 5, 10 km oder „Alles“, da
 
 ## Was erscheint und was vorgeschlagen wird
 
-Späti, Bar, Essen und Café erscheinen nur, wenn man den Ort selbst gespeichert hat. Alles andere erscheint immer. Die übrigen
-geladenen Lokale findet nur die Suche beim Eintragen.
+Späti, Bar, Essen, Café und Natur erscheinen nur, wenn man den Ort selbst gespeichert hat. Veranstaltungen, Eislaufen, Kultur, Spiel und Baden kommen von allein. Die übrigen
+geladenen Lokale und Parks findet nur die Suche beim Eintragen.
 
 Karte (Vorschlag), Kompass, Glücksrad und Zufallstour schlagen nichts vor, was gerade zu hat. Als Punkt bleibt es auf der Karte.
 
 - Erst kommt sicher Offenes bis 35 km Entfernung, dann Orte mit unbekannten Zeiten, und die nur zur üblichen Uhrzeit (Café bis 17 Uhr, Bar ab 18 Uhr).
-- Bei Späti, Bar, Essen und Café kommen zuerst Orte bis 5 km. Weiter entfernte bis 35 km folgen nur, wenn dort nichts passt.
+- Bei Späti, Bar, Essen, Café und Natur kommen zuerst Orte bis 5 km. Weiter entfernte bis 35 km folgen nur, wenn dort nichts passt.
   Die Zufallstour bleibt bei ihrer Laufweite.
 - Parks ohne eingetragene Zeiten haben immer offen, eingetragene gelten. Badestellen und Tischtennisplatten ohne Zeiten gelten beim Vorschlagen als offen. Als „Passt jetzt“ und am Rad kommen sie nur bei Tageslicht. Über „Alle“ und den eigenen Knopf gibt es sie auch nachts. Parks kommen am Rad nicht vor.
 - Die Leiste der Karte zeigt immer alle Arten der Jahreszeit, zu denen es Orte gibt. Am Rad sind geschlossene grau und nicht wählbar.

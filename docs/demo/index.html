@@ -99,6 +99,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .fund { border: 0; border-radius: 6px; padding: 6px 0; width: 100%; min-height: 56px; gap: 12px; text-align: left; font-weight: 500; font-size: 16px }
 .fund b { display: block; font-size: 19px; font-weight: 600 }
 .fund i { width: 14px; height: 14px; border-radius: 50%; background: var(--f); flex: none }
+.haken { border: 0; border-radius: 8px; padding: 6px 0; gap: 12px; justify-content: start; text-align: left; font-weight: 500; font-size: 16px; width: 100% }
+.haken b { display: block; font-size: 20px; font-weight: 600 }
+.haken i { width: 26px; height: 26px; border: 2px solid; border-radius: 6px; display: grid; place-items: center; flex: none }
+.haken[aria-checked=true] i { background: #14506F; border-color: #14506F; color: #fff }
 label { font-size: 16px; display: grid; gap: 4px }
 input, textarea { font: inherit; font-size: 19px; color: inherit; background: none; border: 1.5px solid #5B6E7B; border-radius: 8px; padding: 9px 12px; width: 100%; resize: none }
 .haupt { background: #14506F; color: #fff; border-color: #14506F; width: 100% }
@@ -162,6 +166,7 @@ const ICON = {
   kompass: 'M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,4 A8,8 0 1,1 12,20 A8,8 0 1,1 12,4 Z M17,7 L14,14 L7,17 L10,10 Z',
   jetzt: 'M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3',
   pfeil: 'M6 9l6 6l6 -6',
+  haken: 'M5 12l5 5l10 -10',
   plus: 'M12 5l0 14 M5 12l14 0',
   profil: 'M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0 M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2',
   tour: 'M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4z M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5',
@@ -193,7 +198,7 @@ const ARTEN = {
   spass: { titel: 'Spiel', f: '#FF7A1A', s: '#2B1100', tipp: 'Frag, ob spontan noch etwas frei ist.' },
 }
 /** Diese Arten erscheinen nur, wenn der Ort selbst gespeichert ist. */
-const EIGENE = ['spaeti', 'bar', 'essen', 'cafe']
+const EIGENE = ['spaeti', 'bar', 'essen', 'cafe', 'natur']
 /** Zum Eintragen: Bezeichnung und Art */
 const WAEHLBAR = { 'Späti': 'spaeti', Bar: 'bar', Restaurant: 'essen', Imbiss: 'essen', 'Café': 'cafe', Eislaufen: 'eis', Kultur: 'kultur', Natur: 'natur', Spiel: 'spass', Baden: 'baden', Anderes: 'gemerkt' }
 // Ein Wintertag. Titel, Reihenfolge und Uhrzeiten wie in Vorschlaege.kt
@@ -206,29 +211,37 @@ const IDEEN = [
 ]
 // Alles erfunden. x und y liegen auf der Fantasiekarte (312 x 440), bis über 24 heißt nach Mitternacht, da heißt gespeichert.
 const ANFANG = {
-  imbiss: { art: 'essen', was: 'Imbiss', name: 'Beispielimbiss', m: 120, x: 180, y: 357, str: 'Beispielstraße 7', von: 11, bis: 23, da: true },
-  cafe1: { art: 'cafe', name: 'Beispielcafé', m: 230, x: 250, y: 366, str: 'Musterweg 3', von: 9, bis: 18, da: true, notiz: 'Der Platz am Fenster ist der beste.' },
-  markt: { art: 'heute', was: 'Veranstaltung', name: 'Beispielmarkt', m: 300, x: 110, y: 300, str: 'Musterplatz', von: 12, bis: 19 },
-  spaeti1: { art: 'spaeti', name: 'Beispielspäti', m: 340, x: 172, y: 262, str: 'Musterweg 12', von: 10, bis: 26, da: true },
-  bar1: { art: 'bar', name: 'Beispielbar', m: 350, x: 252, y: 292, str: 'Beispielstraße 1', von: 18, bis: 26, da: true },
-  spaeti2: { art: 'spaeti', name: 'Musterspäti', m: 500, x: 52, y: 236, str: 'Probeallee 5', von: 12, bis: 24, da: true },
-  museum: { art: 'kultur', name: 'Mustermuseum', m: 500, x: 216, y: 218, str: 'Probeallee 14', von: 10, bis: 18 },
-  park: { art: 'natur', name: 'Beispielpark', m: 520, x: 92, y: 206, str: 'Probeallee', von: 0, bis: 24 },
-  bowling: { art: 'spass', name: 'Probebowling', m: 520, x: 290, y: 246, str: 'Demogasse 4', von: 14, bis: 24 },
-  platz: { art: 'gemerkt', was: 'Erkundeter Ort', name: 'Beispielplatz', m: 600, x: 112, y: 160, str: 'Musterweg 30', von: 0, bis: 24, da: true },
-  eisbahn: { art: 'eis', name: 'Beispieleisbahn', m: 640, x: 284, y: 190, str: 'Demogasse 7', von: 10, bis: 19 },
-  kino: { art: 'kultur', name: 'Probekino', m: 650, x: 28, y: 172, str: 'Demogasse 11', von: 15, bis: 24 },
-  cafe2: { art: 'cafe', name: 'Mustercafé', m: 650, x: 194, y: 152, str: 'Probeallee 20', von: 8, bis: 19, da: true },
-  bar2: { art: 'bar', name: 'Musterbar', m: 800, x: 268, y: 126, str: 'Demogasse 2', von: 19, bis: 27, da: true },
-  pizzeria: { art: 'essen', was: 'Restaurant', name: 'Musterpizzeria', m: 900, x: 58, y: 130, str: 'Demogasse 9', von: 12, bis: 23, da: true },
-  imbiss2: { art: 'essen', was: 'Imbiss', name: 'Probeimbiss', m: 270, x: 215, y: 320, str: 'Beispielstraße 15', von: 11, bis: 22 },
-  cafe3: { art: 'cafe', name: 'Probecafé', m: 300, x: 62, y: 326, str: 'Probeallee 1', von: 9, bis: 17 },
-  bar3: { art: 'bar', name: 'Probebar', m: 420, x: 28, y: 286, str: 'Probeallee 3', von: 18, bis: 26 },
+  imbiss: { art: 'essen', was: 'Imbiss', name: 'Beispielimbiss', x: 180, y: 357, str: 'Beispielstraße 7', von: 11, bis: 23, da: true },
+  cafe1: { art: 'cafe', name: 'Beispielcafé', x: 250, y: 366, str: 'Musterweg 3', von: 9, bis: 18, da: true, notiz: 'Der Platz am Fenster ist der beste.' },
+  markt: { art: 'heute', was: 'Veranstaltung', name: 'Beispielmarkt', x: 110, y: 300, str: 'Musterplatz', von: 12, bis: 19 },
+  spaeti1: { art: 'spaeti', name: 'Beispielspäti', x: 172, y: 262, str: 'Musterweg 12', von: 10, bis: 26, da: true },
+  bar1: { art: 'bar', name: 'Beispielbar', x: 252, y: 292, str: 'Beispielstraße 1', von: 18, bis: 26, da: true },
+  spaeti2: { art: 'spaeti', name: 'Musterspäti', x: 52, y: 236, str: 'Probeallee 5', von: 12, bis: 24, da: true },
+  museum: { art: 'kultur', name: 'Mustermuseum', x: 216, y: 218, str: 'Probeallee 14', von: 10, bis: 18 },
+  park: { art: 'natur', name: 'Beispielpark', x: 92, y: 206, str: 'Probeallee', von: 0, bis: 24, da: true },
+  park2: { art: 'natur', name: 'Probepark', x: 262, y: 206, str: 'Demogasse', von: 0, bis: 24 },
+  bowling: { art: 'spass', name: 'Probebowling', x: 290, y: 246, str: 'Demogasse 4', von: 14, bis: 24 },
+  platz: { art: 'gemerkt', was: 'Erkundeter Ort', name: 'Beispielplatz', x: 112, y: 160, str: 'Musterweg 30', von: 0, bis: 24, da: true },
+  eisbahn: { art: 'eis', name: 'Beispieleisbahn', x: 284, y: 190, str: 'Demogasse 7', von: 10, bis: 19 },
+  kino: { art: 'kultur', name: 'Probekino', x: 28, y: 158, str: 'Demogasse 11', von: 15, bis: 24 },
+  cafe2: { art: 'cafe', name: 'Mustercafé', x: 194, y: 134, str: 'Probeallee 20', von: 8, bis: 19, da: true },
+  bar2: { art: 'bar', name: 'Musterbar', x: 268, y: 126, str: 'Demogasse 2', von: 19, bis: 27, da: true },
+  pizzeria: { art: 'essen', was: 'Restaurant', name: 'Musterpizzeria', x: 58, y: 130, str: 'Demogasse 9', von: 12, bis: 23, da: true },
+  imbiss2: { art: 'essen', was: 'Imbiss', name: 'Probeimbiss', x: 215, y: 320, str: 'Beispielstraße 15', von: 11, bis: 22 },
+  cafe3: { art: 'cafe', name: 'Probecafé', x: 62, y: 326, str: 'Probeallee 1', von: 9, bis: 17 },
+  bar3: { art: 'bar', name: 'Probebar', x: 28, y: 286, str: 'Probeallee 3', von: 18, bis: 26 },
 }
 const DU = { x: 150, y: 400 }
-let ORTE, profil, uhr = 20, filter, nurOffen, lust, tour, tourArt, km, thema, gezeigt, runde, klein
+/** Luftlinie: Ein Punkt der Karte sind 4 Meter. */
+const luft = (a, b) => Math.max(80, Math.round(Math.hypot(a.x - b.x, a.y - b.y) * .4) * 10)
+/** Erfundene Ringlinie. Rechts davon ist außerhalb. */
+const RING = [[-60, 500], [-60, 60], [110, 30], [232, 84], [262, 190], [276, 300], [270, 500]]
+const imRing = o => RING.filter(([ax, ay], i) => { const [bx, by] = RING[(i + 1) % RING.length]; return (ay > o.y) !== (by > o.y) && o.x < (bx - ax) * (o.y - ay) / (by - ay) + ax }).length % 2 === 1
+let ORTE, profil, uhr = 20, filter, nurOffen, lust, tour, tourArt, km, thema, gezeigt, runde, klein, umkreis
 function anfang() {
   ORTE = structuredClone(ANFANG)
+  for (const o of Object.values(ORTE)) o.m = luft(DU, o)
+  umkreis = { km: 0, ring: false }
   profil = { name: 'Alex', farbe: '#FFC400' }
   filter = 'alle'; nurOffen = false; lust = new Set(); tour = null; tourArt = new Set(); km = 4; thema = 'Alles'; gezeigt = []; runde = 0; klein = false
 }
@@ -241,22 +254,25 @@ const offen = o => bekannt(o) && zwischen(o.von, o.bis)
 /** Selbst angelegte Orte haben keine Zeiten: Sie zählen nur zur üblichen Uhrzeit. */
 const lohnt = o => offen(o) || !bekannt(o) && ({ cafe: uhr < 17, kultur: uhr < 17, bar: uhr >= 18, natur: uhr < 15 }[o.art] ?? true)
 const sichtbar = o => o.da || !EIGENE.includes(o.art)
+/** km 0 heißt beliebig weit. Gilt für Karte, Alle und Rad, nicht für die Tour. */
+const imUmkreis = o => (!umkreis.km || o.m <= umkreis.km * 1000) && (!umkreis.ring || imRing(o))
+const umkreisText = () => [umkreis.km && umkreis.km + ' km', umkreis.ring && (umkreis.km ? 'Ring' : 'Ganzer Ring')].filter(Boolean).join(', ')
 /** Sicher Offenes zuerst, Gespeichertes rückt vor. */
 const rang = id => (offen(ORTE[id]) ? 0 : 1e6) + ORTE[id].m - (ORTE[id].da ? 1000 : 0)
-const moeglich = passt => ids().filter(id => sichtbar(ORTE[id]) && lohnt(ORTE[id]) && passt(ORTE[id])).sort((a, b) => rang(a) - rang(b))
-const vonArt = art => moeglich(o => art === 'gemerkt' ? o.da : o.art === art)
+const moeglich = (passt, ueberall) => ids().filter(id => sichtbar(ORTE[id]) && (ueberall || imUmkreis(ORTE[id])) && lohnt(ORTE[id]) && passt(ORTE[id])).sort((a, b) => rang(a) - rang(b))
+const vonArt = (art, ueberall) => moeglich(o => art === 'gemerkt' ? o.da : o.art === art, ueberall)
 /** Offene Ideen zur Uhrzeit, je mit den besten Orten. */
 const ideen = () => IDEEN.filter(i => zwischen(i.von, i.bis)).map(i => ({ ...i, orte: moeglich(o => o.art === i.art && (!i.was || o.was === i.was)) })).filter(i => i.orte.length)
 /** Orte einer Art, die besten offenen zuerst. Hat keiner offen, die geschlossenen. */
-const artOrte = art => { const o = vonArt(art); return o.length ? o : ids().filter(id => sichtbar(ORTE[id]) && (art === 'gemerkt' ? ORTE[id].da : ORTE[id].art === art) && (art !== 'heute' || offen(ORTE[id]))).sort((a, b) => rang(a) - rang(b)) }
-const arten = () => Object.keys(ARTEN).filter(a => artOrte(a).length)
+const artOrte = (art, ueberall) => { const o = vonArt(art, ueberall); return o.length ? o : ids().filter(id => sichtbar(ORTE[id]) && (ueberall || imUmkreis(ORTE[id])) && (art === 'gemerkt' ? ORTE[id].da : ORTE[id].art === art) && (art !== 'heute' || offen(ORTE[id]))).sort((a, b) => rang(a) - rang(b)) }
+const arten = ueberall => Object.keys(ARTEN).filter(a => artOrte(a, ueberall).length)
 /** Die Art unter der Karte. Am Anfang leer: Dann gilt, was gerade passt. */
 const gewaehlteArt = () => filter === 'alle' ? gezeigt.at(-1) : filter
 const ziele = () => { const a = gewaehlteArt(); return a ? artOrte(a) : ideen().map(i => i.orte[0]) }
 /** Am Rad stehen keine Parks. */
 const radArten = () => arten().filter(a => a !== 'natur' && vonArt(a).length)
 const aufKarte = () => ids().filter(id => { const o = ORTE[id]
-  return sichtbar(o) && (o.art !== 'heute' || offen(o)) && (filter === 'alle' || (filter === 'gemerkt' ? o.da : o.art === filter)) && (!nurOffen || offen(o)) })
+  return sichtbar(o) && imUmkreis(o) && (o.art !== 'heute' || offen(o)) && (filter === 'alle' || (filter === 'gemerkt' ? o.da : o.art === filter)) && (!nurOffen || offen(o)) })
 
 const farben = art => `--f:${ARTEN[art].f};--s:${ARTEN[art].s}`
 const papier = art => `--f:${ARTEN[art].s};--s:${ARTEN[art].f}`
@@ -270,7 +286,7 @@ const was = o => o.was || ARTEN[o.art].titel
 const winkelZu = o => Math.atan2(o.x - DU.x, DU.y - o.y)
 const aufDemWeg = id => {
   const arten = new Set()
-  return ids().filter(x => x !== id && sichtbar(ORTE[x]) && lohnt(ORTE[x]) && ORTE[x].m < ORTE[id].m && Math.cos(winkelZu(ORTE[x]) - winkelZu(ORTE[id])) > .7)
+  return ids().filter(x => x !== id && sichtbar(ORTE[x]) && imUmkreis(ORTE[x]) && lohnt(ORTE[x]) && ORTE[x].m < ORTE[id].m && Math.cos(winkelZu(ORTE[x]) - winkelZu(ORTE[id])) > .7)
     .sort((a, b) => ORTE[a].m - ORTE[b].m).filter(x => !arten.has(ORTE[x].art) && arten.add(ORTE[x].art))
 }
 const himmel = o => ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][(Math.round(winkelZu(o) / Math.PI * 4) + 8) % 8]
@@ -284,7 +300,6 @@ function schritte(id, m) {
     { m: m - a - b },
   ].map((s, i, liste) => ({ ...s, rest: liste.slice(i).reduce((n, x) => n + x.m, 0) }))
 }
-const luft = (a, b) => Math.max(80, Math.round(Math.hypot(a.x - b.x, a.y - b.y) / 4) * 10)
 const etappen = liste => liste.map((id, i) => luft(i ? ORTE[liste[i - 1]] : DU, ORTE[id]))
 
 const knopf = (text, tu, { bild, klasse = '', an } = {}) =>
@@ -295,8 +310,8 @@ const pfeil = seite => `<svg class="pfeil" viewBox="0 0 200 200" aria-hidden="tr
 const anzeige = s => `${pfeil(s.seite)}<div><p class="meter">${weit(s.m)}</p><p class="gross" style="font-size:28px">${s.seite ? gross(s.seite) + ' abbiegen' : 'Geradeaus'}</p>
   <p style="font-size:22px">${s.seite ? 'in: ' + s.strasse : '&nbsp;'}</p></div>`
 const LAUF = knopf('Demo: ein Stück laufen', 'laufen', { klasse: 'demo' })
-const artenzeile = (liste, an, tu, zu = []) => `<div class="arten" data-rolle="arten" role="group" aria-label="Arten">${liste.map(a =>
-  `<button style="${a === 'alle' ? '--f:#fff;--s:#14213D' : farben(a)}" aria-pressed="${an(a)}" data-tu="${tu}:${a}" ${zu.includes(a) ? 'disabled' : ''}>${icon(a)}${a === 'alle' ? 'Alle' : esc(ARTEN[a].titel)}${zu.includes(a) ? ', hat zu' : ''}</button>`).join('')}</div>`
+const artenzeile = (liste, an, tu, zu = {}) => `<div class="arten" data-rolle="arten" role="group" aria-label="Arten">${liste.map(a =>
+  `<button style="${a === 'alle' ? '--f:#fff;--s:#14213D' : farben(a)}" aria-pressed="${an(a)}" data-tu="${tu}:${a}" ${zu[a] ? 'disabled' : ''}>${icon(a)}${a === 'alle' ? 'Alle' : esc(ARTEN[a].titel)}${zu[a] ? ', ' + zu[a] : ''}</button>`).join('')}</div>`
 
 /** Mit [kurz] lässt sich der Kasten auf diese eine Zeile verkleinern. */
 function kasten(art, titel, text, unten, { details, kurz } = {}) {
@@ -309,6 +324,7 @@ function vorschlag() {
   if (tour) return kasten('heute', `Deine Tour läuft: Station ${tour.stelle + 1} von 3`, tour.auf ? ORTE[tour.ids[tour.stelle]].name : 'Ziel geheim', knopf('Weiterlaufen', '#tour', voll), { kurz: `Tour: Station ${tour.stelle + 1} von 3` })
   if (filter === 'alle' && !gezeigt.length && !alle(ORTE).some(o => o.da)) return kasten(null, 'Wo gehst du gern hin?', 'Bars, Cafés, Essen und Spätis erscheinen hier, sobald du sie einträgst.', knopf('Ersten Ort eintragen', 'eintragen', voll))
   const art = gewaehlteArt(), liste = ziele(), id = liste[art ? runde % liste.length : 0], o = ORTE[id]
+  if (!o && umkreisText()) return kasten(null, filter === 'alle' ? 'Nichts offen im Umkreis' : ARTEN[filter].titel, filter === 'alle' ? `In deinem Umkreis (${umkreisText()}) hat gerade nichts Passendes offen.` : arten(true).includes(filter) ? `Davon gibt es in deinem Umkreis (${umkreisText()}) gerade nichts.` : 'Dafür hast du noch keinen Ort eingetragen.', knopf('Umkreis ändern', '#karte~umkreis', voll), { kurz: 'Nichts im Umkreis' })
   if (!o) { const t = filter === 'alle' ? 'Noch keine Idee' : ARTEN[filter].titel; return kasten(null, t, EIGENE.includes(filter) || filter === 'gemerkt' ? 'Dafür hast du noch keinen Ort eingetragen.' : 'Davon gibt es hier gerade nichts.', '', { kurz: t }) }
   const details = 'karte~ort-' + id, kurz = `${o.name}, ${weit(o.m)}`
   if (!lohnt(o)) return kasten(o.art, `${was(o)}: Hat ${bekannt(o) ? '' : 'wohl '}gerade zu`, `${kurz}, ${oeffnet(o)}`, knopf('Details', '#' + details, voll), { details, kurz: 'Zu: ' + kurz })
@@ -334,15 +350,20 @@ function rad(liste) {
     <circle r="24" fill="#14213D"/><circle r="14" fill="#fff"/><path d="M0 -128L-15 -160H15z" fill="#fff" stroke="#14213D" stroke-width="4"/></svg></button>`
 }
 
+const flaeche = () => {
+  const ring = `<polygon points="${RING.join(' ')}"/>`, kreis = `<circle cx="${DU.x}" cy="${DU.y}" r="${umkreis.km * 250}"/>`
+  return umkreisText() ? `<clipPath id="ring">${ring}</clipPath><g fill="#1A73E8" fill-opacity=".22" ${umkreis.ring ? 'clip-path="url(#ring)"' : ''}>${umkreis.km ? kreis : ring}</g>` : ''
+}
+
 const SEITEN = {
   karte: blatt => ({ titel: 'Karte', html: `<div class="seite"><h2 class="nurvor" tabindex="-1">Karte</h2><div class="kartenfeld"><div class="rollen" data-rolle="karte" tabindex="-1"><div class="karte"><svg viewBox="0 0 312 440" aria-hidden="true"><rect width="312" height="440" fill="#EDEFE6"/>
       <path d="M0 176L92 120L150 196L88 250L0 232z M206 178L312 150V252L226 240z" fill="#C5DFA9"/><path d="M-10 20C90 60 150 -10 330 60" fill="none" stroke="#9CCBE4" stroke-width="30"/>
       <g fill="none" stroke="#fff" stroke-width="11"><path d="M-5 290L320 320M-5 400L320 398M-5 100L320 136M20 -5L30 445M150 445L176 -5M282 -5L228 445"/></g><g fill="none" stroke="#fff" stroke-width="6"><path d="M-5 214L320 268M95 445L88 90M-5 350L150 345"/></g>
-      <circle cx="150" cy="400" r="9" fill="#1A73E8" stroke="#fff" stroke-width="3"/><text x="150" y="427" text-anchor="middle" font-size="16" font-weight="600" fill="#14213D">Du</text></svg>
+      ${flaeche()}<circle cx="150" cy="400" r="9" fill="#1A73E8" stroke="#fff" stroke-width="3"/><text x="150" y="427" text-anchor="middle" font-size="16" font-weight="600" fill="#14213D">Du</text></svg>
       ${aufKarte().map(id => { const o = ORTE[id]; return `<button class="punkt" style="${farben(o.art)};left:${o.x / 3.12}%;top:${o.y / 4.4}%" data-geh="karte~ort-${id}" aria-label="${esc(`${o.name}, ${was(o)}, ${weit(o.m)}, ${status(o)}`)}"><i>${icon(o.art)}</i></button>` }).join('')}</div></div>
-      <div class="oben"><span class="auf"><button class="zu" style="border:1.5px solid" aria-pressed="${nurOffen}" data-tu="offen" aria-label="Nur offene zeigen">${icon('jetzt')}</button></span><span class="auf"><button data-tu="eintragen" aria-label="Ort eintragen">Ort</button></span></div>
+      <div class="oben"><span class="auf"><button class="zu" style="border:1.5px solid" aria-pressed="${nurOffen}" data-tu="offen" aria-label="Nur offene zeigen">${icon('jetzt')}</button></span><span class="auf"><button data-tu="eintragen" aria-label="Ort eintragen">Ort</button></span><span class="auf"><button class="${umkreisText() ? 'an' : ''}" data-geh="karte~umkreis" aria-label="${umkreisText() ? 'Umkreis ändern: ' + umkreisText() : 'Umkreis wählen'}">${umkreisText() || 'Umkreis'}</button></span></div>
       <p class="quelle">Karte frei erfunden</p><button class="fab" data-tu="hier" aria-label="Zu meinem Standort">${icon('hier')}</button></div>
-    ${blatt?.startsWith('ort-') ? ortBlatt(blatt.slice(4)) : artenzeile([...new Set(['alle', ...arten(), filter])], a => a === filter, 'filter') + vorschlag()}</div>` }),
+    ${blatt?.startsWith('ort-') ? ortBlatt(blatt.slice(4)) : artenzeile([...new Set(['alle', ...arten(true), filter])], a => a === filter, 'filter') + vorschlag()}</div>` }),
 
   kompass: (_, id) => {
     const o = ORTE[id], s = schritte(id, o.m)[schritt], n = aufDemWeg(id).length
@@ -355,18 +376,18 @@ const SEITEN = {
   },
 
   rad: () => {
-    const radZu = arten().filter(a => a !== 'natur' && !vonArt(a).length)
+    const da = arten(), radZu = Object.fromEntries(arten(true).filter(a => a !== 'natur' && !vonArt(a).length).map(a => [a, da.includes(a) ? 'hat zu' : 'nicht im Umkreis']))
     const o = !dreht && fund && ORTE[fund], n = felder.length
     const oben = n && felder[Math.round(-winkel * n / 360 % n + n) % n]
     return { titel: 'Glücksrad', html: `<div class="seite innen" data-rolle="seite" style="padding-bottom:0"><h2 tabindex="-1">Glücksrad</h2>${!n ? '<p>Gerade hat nichts Passendes offen. Schau später noch einmal vorbei.</p>' : `${rad(felder)}
       <div style="min-height:92px"><p class="gross" style="font-size:30px">${dreht ? 'Mal sehen …' : esc(oben.titel)}</p>${o ? `<button class="link" data-geh="rad~ort-${fund}"><span><b class="gross" style="font-size:23px">${esc(o.name)}</b><br>${weit(o.m)}, ${status(o)}</span></button>` : dreht ? '' : '<p>Tippe auf das Rad.</p>'}</div>
       <div class="zeile" style="min-height:44px">${o ? knopf('Loslaufen', '#kompass/' + fund, { klasse: 'an' }) : ''}${dreht ? '' : knopf(o ? 'Nochmal drehen' : 'Drehen', 'drehen', { klasse: o ? '' : 'an' })}</div>
-      <p class="unten">Was soll aufs Rad?</p><div style="margin:-11px -18px 0">${artenzeile([...radArten(), ...radZu], a => lust.has(a) && !radZu.includes(a), 'lust', radZu)}</div>`}</div>` }
+      <p class="unten">Was soll aufs Rad?${umkreisText() ? ` (${umkreisText()})` : ''}</p><div style="margin:-11px -18px 0">${artenzeile([...radArten(), ...Object.keys(radZu)], a => lust.has(a) && !radZu[a], 'lust', radZu)}</div>`}</div>` }
   },
 
   tour: () => tour ? unterwegs() : { titel: 'Tour', html: `<div class="seite innen" data-rolle="seite"><h2 tabindex="-1">Tour</h2>
       <h3 style="font-size:27px">In deiner Nähe</h3><p>3 geheime Stationen. Du siehst immer nur den nächsten Schritt.</p>
-      <p style="font-size:20px">Worauf hast du Lust? Ohne Auswahl ist alles dabei.</p><div class="zeile">${Object.keys(ARTEN).filter(a => vonArt(a).length).map(a => knopf(ARTEN[a].titel, 'tourart:' + a, { bild: a, an: tourArt.has(a) })).join('')}</div>
+      <p style="font-size:20px">Worauf hast du Lust? Ohne Auswahl ist alles dabei.</p><div class="zeile">${Object.keys(ARTEN).filter(a => vonArt(a, true).length).map(a => knopf(ARTEN[a].titel, 'tourart:' + a, { bild: a, an: tourArt.has(a) })).join('')}</div>
       <p style="font-size:20px">Wie weit zu Fuß?</p><div class="zeile">${[2, 4, 6].map(n => knopf(n + ' km', 'km:' + n, { an: km === n })).join('')}</div>
       ${knopf('Tour starten', 'starten', { bild: 'tour', klasse: 'an breit' })}
       ${nichts ? '<p>Hier finde ich gerade keine 3 Stationen. Nimm mehr Arten, eine längere Strecke oder trag eigene Orte in der Nähe ein.</p>' : ''}
@@ -434,6 +455,10 @@ const BLAETTER = {
       ${ORTE[entwurf.id]?.da ? '' : `<div>${knopf('Zurück zur Suche', 'zursuche')}</div>`}`,
   bearbeiten: () => `<h2 tabindex="-1" data-vorn>Profil bearbeiten</h2><label>Name, ein Spitzname reicht<input data-feld="profil" maxlength="24" autocomplete="off" value="${esc(profil.name)}"></label>
       <p>Farbe</p><div class="zeile">${Object.entries({ Gelb: '#FFC400', Hellblau: '#5CC8F5', 'Hellgrün': '#A8D86B', Orange: '#FF7A1A', Rot: '#D0301A', Blau: '#1743D1' }).map(([n, f]) => `<button class="farbe" style="--w:${f}" aria-label="${n}" aria-pressed="${profil.farbe === f}" data-tu="farbe:${f}"></button>`).join('')}</div>${knopf('Fertig', 'zu', { klasse: 'haupt' })}`,
+  umkreis: () => `<h2 tabindex="-1" data-vorn>Umkreis</h2><p>Karte, „Alle“ und Glücksrad nehmen nur Orte aus diesem Bereich.</p>
+      <div class="zeile">${[1, 2, 5, 10, 0].map(n => knopf(n ? n + ' km' : 'Alles', 'umkreis:' + n, { an: umkreis.km === n })).join('')}</div>
+      <button class="haken" role="checkbox" aria-checked="${umkreis.ring}" data-tu="ring"><i>${umkreis.ring ? icon('haken') : ''}</i><span><b>Nur im Ring</b>Der Bereich endet an der S-Bahn-Ringbahn.</span></button>
+      <p class="klein">In der Demo ist auch der Ring erfunden. Die Demokarte ist klein, ab 2 km ist alles drin.</p>${knopf('Fertig', 'zu', { klasse: 'haupt' })}`,
   ende: () => `<h2 tabindex="-1" data-vorn style="font-size:28px">Tour beenden?</h2><p>Die geheimen Stationen sind dann weg.</p><div class="zeile">${knopf('Beenden', 'beenden')}${knopf('Weiterlaufen', 'zu', { klasse: 'an' })}</div>`,
 }
 
@@ -454,7 +479,7 @@ function adresse() {
   let [haupt, blatt] = location.hash.slice(1).split('~')
   const [seite, id] = haupt.split('/'), kennt = x => Object.hasOwn(ORTE, x)
   if (!Object.hasOwn(SEITEN, seite) || (seite === 'kompass' && !kennt(id || ''))) return { seite: 'karte', haupt: 'karte' }
-  const gilt = blatt && (blatt.startsWith('ort-') ? kennt(blatt.slice(4)) : blatt === 'neu' || blatt === (({ kompass: 'weg', profil: 'bearbeiten', tour: tour && !tour.auf && 'ende' })[seite] || ''))
+  const gilt = blatt && (blatt.startsWith('ort-') ? kennt(blatt.slice(4)) : blatt === 'neu' || blatt === (({ karte: 'umkreis', kompass: 'weg', profil: 'bearbeiten', tour: tour && !tour.auf && 'ende' })[seite] || ''))
   return { seite, id, haupt, blatt: gilt ? blatt : undefined }
 }
 let vorherige = {}, oeffner
@@ -501,7 +526,7 @@ function gehe(ziel, ersatz) {
 
 let lauf = 0
 function tourPlanen() {
-  const gewaehlt = moeglich(o => !tourArt.size || tourArt.has(o.art) || (tourArt.has('gemerkt') && o.da))
+  const gewaehlt = moeglich(o => !tourArt.size || tourArt.has(o.art) || (tourArt.has('gemerkt') && o.da), true)
   for (let i = 0; i < 200 && gewaehlt.length > 2; i++) {
     const drei = [...gewaehlt].map(id => [Math.random(), id]).sort().slice(0, 3).map(x => x[1])
     if (etappen(drei).reduce((a, b) => a + b) <= km * 1000) return drei
@@ -532,6 +557,7 @@ function drehen() {
 
 const uhrZeigen = () => document.querySelectorAll('[data-tu^=uhr]').forEach(k => k.setAttribute('aria-pressed', k.dataset.tu === 'uhr:' + uhr))
 const umschalten = (menge, a) => { menge.has(a) ? menge.delete(a) : menge.add(a) }
+const umkreisSetzen = neu => { umkreis = { ...umkreis, ...neu }; gezeigt = []; runde = 0; lust.clear(); zeichnen(); sage(`Umkreis: ${umkreisText() || 'Alles'}`) }
 const vonVorn = () => { vorherige = {}; dreht = false; lauf++; gehe('karte', true) }
 const TUN = {
   zu: () => history.state?.tiefe ? history.back() : gehe(adresse().haupt, true),
@@ -556,7 +582,7 @@ const TUN = {
   },
   nurkiez: () => toast('Die Geschichten gibt es nur in der App. Probier hier „Tour starten“.'),
   tauschen: () => {
-    const andere = moeglich(o => !tour.ids.includes(ids().find(id => ORTE[id] === o)))
+    const andere = moeglich(o => !tour.ids.includes(ids().find(id => ORTE[id] === o)), true)
     if (!andere.length) return toast('In der Nähe gibt es gerade kein anderes Ziel.')
     tour.ids[tour.stelle] = andere[Math.floor(Math.random() * andere.length)]
     tour.neu = true; tour.schritt = 0
@@ -585,6 +611,8 @@ const TUN = {
   },
   klein: () => { klein = !klein; zeichnen() },
   thema: t => { thema = t; zeichnen() },
+  umkreis: n => umkreisSetzen({ km: +n }),
+  ring: () => umkreisSetzen({ ring: !umkreis.ring }),
   offen: () => { nurOffen = !nurOffen; zeichnen() },
   hier: () => mitte(DU),
   meine: () => { filter = 'gemerkt'; gezeigt = []; runde = 0; gehe('karte') },
