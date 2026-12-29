@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/kopf.png" width="100%" alt="Umme Ecke: Einfach loslaufen. Android-App für Berlin. Daneben die Startseite mit Karte und Vorschlag und der Kompass mit Abbiegepfeil"></h1>
+<h1 align="center"><img src="docs/kopf.png" width="100%" alt="Umme Ecke: Einfach loslaufen. Android-App für Berlin. Daneben die Startseite mit Karte und Ortsvorschlag und der Kompass mit Abbiegepfeil"></h1>
 
 <div align="center">
 
@@ -19,16 +19,20 @@ Ein Pfeil, immer nur der nächste Schritt, keine Kosten. Eislaufen und Baden ers
 ## Was die App kann
 
 <table>
-<tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Ein Vorschlag, ein Tipper</b><br>Unter der Karte steht, was zu Uhrzeit und Jahreszeit passt. „Loslaufen“ genügt. Ein Tipp auf „Alle“ zeigt etwas anderes.</td></tr>
+<tr><td width="76"><img src="docs/bilder/jetzt.svg" width="56" alt=""></td><td><b>Ein Vorschlag, ein Tipper</b><br>Unter der Karte steht, was zu Uhrzeit und Jahreszeit passt. „Loslaufen“ genügt. Passt es dir nicht, wisch es zur Seite oder tipp auf „Andere Idee“.</td></tr>
 <tr><td><img src="docs/bilder/offen.svg" width="56" alt=""></td><td><b>Nur Offenes</b><br>Die App schickt dich nirgendwohin, wo gerade zu ist. Bei geschlossenen Orten steht, wann sie wieder öffnen.</td></tr>
 <tr><td><img src="docs/bilder/weg.svg" width="56" alt=""></td><td><b>Wegführung</b><br>„300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass.</td></tr>
 <tr><td><img src="docs/bilder/orte.svg" width="56" alt=""></td><td><b>Deine Orte</b><br>Spätis, Bars, Cafés, Essen und Natur trägst du selbst ein. So stehen dort nur Orte, die du gut findest. Kultur, Spiel, Eislaufen, Baden und Veranstaltungen kommen von allein dazu. Deine Orte bleiben auf deinem Handy und lassen sich als Datei sichern.</td></tr>
-<tr><td><img src="docs/bilder/umkreis.svg" width="56" alt=""></td><td><b>Umkreis</b><br>Zeigt nur, was 1, 2, 5 oder 10 km um dich liegt. „Nur im Ring“ endet an der Ringbahn. Beides geht auch zusammen.</td></tr>
+<tr><td><img src="docs/bilder/umkreis.svg" width="56" alt=""></td><td><b>Filter</b><br>Zeigt nur, was offen hat, was 1, 2, 5 oder 10 km um dich liegt oder was innerhalb der Ringbahn ist. Alles lässt sich kombinieren.</td></tr>
 <tr><td><img src="docs/bilder/heute.svg" width="56" alt=""></td><td><b>Heute los</b><br>Veranstaltungen in Berlin.</td></tr>
 <tr><td><img src="docs/bilder/rad.svg" width="56" alt=""></td><td><b>Glücksrad</b><br>Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast.</td></tr>
 <tr><td><img src="docs/bilder/tour.svg" width="56" alt=""></td><td><b>Zufallstour</b><br>Drei geheime Stationen zu Fuß. Bei der Ankunft deckt sich eine Karte mit Infos und Empfehlung auf.</td></tr>
 <tr><td><img src="docs/bilder/kiez.svg" width="56" alt=""></td><td><b>Kiez-Tour</b><br>Bis zu sechs Stationen mit Geschichten rund um den Boxhagener Platz.</td></tr>
 </table>
+
+<img src="docs/bilder/ansichten.png" width="100%" alt="Vier Ansichten: die Karte im dunklen Design mit einer Bar, der Filter mit Umkreis, das Glücksrad und eine aufgedeckte Station der Zufallstour">
+
+Hell oder dunkel richtet sich nach der Einstellung deines Handys.
 
 ## Aufbau
 
