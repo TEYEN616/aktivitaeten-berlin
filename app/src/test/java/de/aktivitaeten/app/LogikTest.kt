@@ -593,6 +593,51 @@ class LogikTest {
         assertFalse(a(emptyList(), Filter()).nochEiner)
     }
 
+    @Test fun wischenFuehrtNurZuOffenem() {
+        val nachts = zeit("2027-01-13T00:20")
+        val abends = zeit("2027-01-13T20:00")
+        fun bar(id: String, zeiten: String) = ort(id, Kategorie.BAR, 52.521, 13.405, zeiten)
+        val frei = listOf(
+            ort("bahn", Kategorie.EIS, 52.522, 13.405, "Mo-Su 10:00-21:00"), ort("kegeln", Kategorie.SPASS, 52.523, 13.405, "Mo-Su 14:00-23:00"),
+            ort("museum", Kategorie.KULTUR, 52.524, 13.405, "Mo-Su 10:00-18:00"),
+        )
+        val bars = listOf(bar("a", "Mo-Su 18:00-02:00"), bar("b", "Mo-Su 18:00-02:00"), bar("zu", "Mo-Su 18:00-23:00"))
+        fun a(eigene: List<Ort>, wann: LocalDateTime, w: Zielwahl = Zielwahl(), art: Schild = Schild.JETZT) =
+            rechnen(Bestand(frei, eigene, emptyList(), Umkreis()), ring, mitte, Filter(art), w, wann)
+
+        // Jeder Wisch bringt einen anderen Ort, der sich lohnt, auch wenn „Alle“ gerade Geschlossenes zeigt.
+        for (saat in 1..20) for (wann in listOf(nachts, abends)) for (start in listOf(Zielwahl(), Zielwahl(gezeigt = listOf(Schild.EIS)), Zielwahl(gezeigt = listOf(Schild.BAR, Schild.KULTUR)))) {
+            val zufall = kotlin.random.Random(saat)
+            var w = start
+            var vorher = a(bars, wann, w)
+            assertTrue(vorher.nochEiner)
+            repeat(15) {
+                w = andereWahl(vorher, w, zufall)
+                val neu = a(bars, wann, w)
+                assertTrue(neu.ziel!!.ort.lohntJetzt(wann))
+                assertTrue(neu.ziel!!.ort.id != vorher.ziel!!.ort.id)
+                vorher = neu
+            }
+        }
+        // Nur ein Ort offen: Dort ist Schluss, von einem geschlossenen aus führt der Wisch hin.
+        val einer = a(bars.take(1), nachts)
+        assertEquals("a", einer.ziel?.ort?.id)
+        assertFalse(einer.nochEiner)
+        assertEquals(Zielwahl(), andereWahl(einer, Zielwahl()))
+        val zuerstZu = Zielwahl(gezeigt = listOf(Schild.BAR, Schild.EIS))
+        assertEquals("a", a(bars.take(1), nachts, andereWahl(a(bars.take(1), nachts, zuerstZu), zuerstZu)).ziel?.ort?.id)
+        // Nichts offen: Der Vorschlag bleibt stehen.
+        val allesZu = a(emptyList(), nachts, Zielwahl(gezeigt = listOf(Schild.EIS)))
+        assertEquals("bahn", allesZu.ziel?.ort?.id)
+        assertFalse(allesZu.nochEiner)
+        // Gewählte Art: offen wechselt durch, ganz geschlossen bleibt stehen.
+        val zweiZu = listOf(bar("x", "Mo-Su 18:00-23:00"), bar("y", "Mo-Su 18:00-23:00"))
+        assertTrue(a(bars, nachts, art = Schild.BAR).nochEiner)
+        assertFalse(a(zweiZu, nachts, art = Schild.BAR).nochEiner)
+        // Der Tipp auf „Alle“ geht weiter durch alle Arten, auch geschlossene.
+        assertTrue(a(bars, nachts).arten.map { it.schild }.containsAll(listOf(Schild.EIS, Schild.SPASS, Schild.KULTUR, Schild.BAR)))
+    }
+
     private val ring = ringLesen(File("src/main/assets/ringbahn.txt").readText())
 
     @Test fun ringTrenntInnenUndAussen() {

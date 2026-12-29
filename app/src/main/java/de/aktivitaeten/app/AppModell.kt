@@ -21,6 +21,7 @@ import android.util.Log
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,23 @@ import org.json.JSONException
 
 /** [index]: der wievielte Vorschlag. [ort]: festes Ziel, auch wenn unterwegs etwas anderes näher kommt.
  * [gezeigt]: von „Alle“ in dieser Runde gezogene Arten, die letzte gilt. */
-data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val gezeigt: List<Schild> = emptyList())
+data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val gezeigt: List<Schild> = emptyList()) {
+    fun runde(a: Ansicht) = gezeigt.ifEmpty { listOfNotNull(a.ziel?.ort?.kategorie?.schild) }
+    /** Waren alle Arten dran, zeigt die nächste Runde andere Orte. */
+    fun weiter(art: Schild, runde: List<Schild>) =
+        if (art in runde) Zielwahl(index + 1, gezeigt = listOf(art)) else Zielwahl(maxOf(index, 0), gezeigt = runde + art)
+}
+
+/** „Andere Idee“ und Wischen: nur zu einem anderen Ort, der sich jetzt lohnt. „Alle“ wechselt dabei die Art. */
+fun andereWahl(a: Ansicht, w: Zielwahl, zufall: Random = Random): Zielwahl {
+    if (!a.nochEiner) return w
+    if (a.filter.schild != Schild.JETZT) return Zielwahl(w.index + 1)
+    val runde = w.runde(a)
+    val art = andereArt(a.andereFelder, runde, zufall) ?: return w
+    val neu = w.weiter(art, runde)
+    val orte = a.arten.first { it.schild == art }.orte
+    return if (orte[neu.index.mod(orte.size)].ort.id == a.ziel?.ort?.id) neu.copy(index = neu.index + 1) else neu
+}
 
 data class Ansicht(
     val jetzt: LocalDateTime = LocalDateTime.now(),
@@ -69,9 +86,11 @@ data class Ansicht(
     val leiste: List<Schild> = emptyList(),
     /** Ist eine Art gewählt: alle anderen Orte, als kleine Punkte auf der Karte. */
     val andere: List<Treffer> = emptyList(),
-    /** Es gibt noch einen anderen Vorschlag als den gezeigten. */
-    val nochEiner: Boolean = false,
 ) {
+    /** Arten mit einem anderen Ort als dem gezeigten, zu dem man jetzt loslaufen kann. */
+    val andereFelder get() = (if (filter.schild == Schild.JETZT) artenJetzt else arten.filter { f -> f.schild == filter.schild && f.orte.all { it.ort.lohntJetzt(jetzt) } })
+        .filter { f -> f.orte.any { it.ort.id != ziel?.ort?.id } }
+    val nochEiner get() = andereFelder.isNotEmpty()
     /** Farbe des Bildschirms. */
     val farbschild get() = when {
         gewaehlt || filter.schild == Schild.JETZT -> ziel?.ort?.kategorie?.schild ?: Schild.JETZT
@@ -327,14 +346,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
         filter.update { it.copy(schild = s) }
         val a = ansicht.value
         zielwahl.update { w ->
-            val gezeigt = w.gezeigt.ifEmpty { listOfNotNull(a.ziel?.ort?.kategorie?.schild) }
-            val art = if (s == Schild.JETZT) andereArt(a.arten, gezeigt) else null
-            when (art) {
-                null -> Zielwahl()
-                // Alle Arten waren dran: Die nächste Runde zeigt andere Orte.
-                in gezeigt -> Zielwahl(w.index + 1, gezeigt = listOf(art))
-                else -> Zielwahl(maxOf(w.index, 0), gezeigt = gezeigt + art)
-            }
+            val runde = w.runde(a)
+            val art = if (s == Schild.JETZT) andereArt(a.arten, runde) else null
+            if (art == null) Zielwahl() else w.weiter(art, runde)
         }
     }
 
@@ -446,8 +460,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     suspend fun ortEmpfehlungen(o: Ort): List<String> =
         withContext(Dispatchers.Default) { empfehlungen(o, alleOrte(), tour.value, LocalDateTime.now(), merker()) }
 
-    /** „Alle“ wechselt durch die Arten, eine gewählte Art durch ihre Orte. */
-    fun andereIdee() = if (filter.value.schild == Schild.JETZT) schildWaehlen(Schild.JETZT) else naechstesZiel()
+    fun andereIdee() = zielwahl.update { andereWahl(ansicht.value, it) }
 
     fun naechstesZiel() = zielwahl.update { Zielwahl(it.index + 1) }
 }
@@ -485,6 +498,5 @@ fun rechnen(b: Bestand, ringlinie: List<Punkt>, hier: Punkt?, filter: Filter, wa
         if (filter.schild == Schild.JETZT) emptyList() else treffer.mapTo(HashSet()) { it.ort.id }.let { da ->
             filtern(orte, hier, filter.copy(schild = Schild.JETZT), jetzt, merker).filter { it.ort.id !in da }
         },
-        arten.filter { if (filter.schild == Schild.JETZT) it.schild != Schild.GEMERKT else it.schild == filter.schild }.flatMap { it.orte }.distinctBy { it.ort.id }.size > 1,
     )
 }

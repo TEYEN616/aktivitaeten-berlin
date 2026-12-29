@@ -49,8 +49,8 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 - „Loslaufen“ öffnet überall den Kompass mit einem festen Ziel, „Zur Karte“ beendet ihn. Die Zurück-Geste führt von jeder Seite zur Karte.
 - Ort-Details sind ein Blatt über der Seite, von der man kommt. Die Zurück-Geste schließt zuerst das Blatt.
 - Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station. Tippen oder Ziehen am Griff verkleinert ihn auf den Namen.
-- „Andere Idee“ oder ein Wisch zur Seite bringt den nächsten Vorschlag, bei gewählter Art den nächsten Ort („Andere Bar“).
-- Jeder Tipp auf „Alle“ oder „Andere Idee“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alle Arten. Ist eine Art gewählt, werden die anderen zu kleinen Punkten.
+- „Andere Idee“ oder ein Wisch zur Seite bringt nur Orte, zu denen man jetzt loslaufen kann: zufällig eine andere Art, bei gewählter Art den nächsten Ort („Andere Bar“). Gibt es keinen, fehlt der Knopf und das Blatt federt zurück.
+- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alle Arten. Ist eine Art gewählt, werden die anderen zu kleinen Punkten.
 - Hat eine Art gerade nichts offen, steht im Blatt „hat gerade zu“ mit der nächsten Öffnung und „Details“ statt „Loslaufen“.
 - Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
 
