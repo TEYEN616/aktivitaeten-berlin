@@ -367,7 +367,9 @@ const ANDERE = { alle: 'Andere Idee', spaeti: 'Anderer Späti', bar: 'Andere Bar
 const einladen = () => filter === 'alle' && !gezeigt.length && !alle(ORTE).some(o => o.da)
 /** Der vorgeschlagene Ort, er steht auch groß auf der Karte. */
 const vorgeschlagen = () => { const liste = ziele(); return tour || einladen() ? undefined : liste[gewaehlteArt() ? runde % liste.length : 0] }
-const nochEiner = () => new Set(filter === 'alle' ? arten().filter(a => a !== 'gemerkt').flatMap(a => artOrte(a)) : artOrte(filter)).size > 1
+/** Arten mit einem anderen Ort als dem gezeigten, zu dem man jetzt loslaufen kann. */
+const andereArten = () => { const id = vorgeschlagen(); return (filter === 'alle' ? arten().filter(a => a !== 'gemerkt') : [filter]).filter(a => vonArt(a).some(x => x !== id)) }
+const nochEiner = () => andereArten().length > 0
 /** Mit [details] lässt es sich zur Seite wischen. [fest]: ohne Griff. */
 function blatt(zeile, titel, text, knoepfe, { details, fest } = {}) {
   const zu = klein && !fest, inhalt = `<b class="name">${esc(titel)}</b>${zu ? '' : `<span class="leise">${esc(text)}</span>`}`
@@ -630,6 +632,14 @@ const uhrZeigen = () => document.querySelectorAll('[data-tu^=uhr]').forEach(k =>
 const umschalten = (menge, a) => { menge.has(a) ? menge.delete(a) : menge.add(a) }
 const umkreisSetzen = neu => { umkreis = { ...umkreis, ...neu }; gezeigt = []; runde = 0; lust.clear(); zeichnen(); sage(`Umkreis: ${umkreisText() || 'Alles'}`) }
 const vonVorn = () => { vorherige = {}; dreht = false; lauf++; gehe('karte', true) }
+/** Sind alle Arten durch, beginnt eine neue Runde mit anderen Orten. */
+function artWechseln(zurWahl) {
+  const dran = gezeigt.length ? gezeigt : [ORTE[vorgeschlagen()]?.art].filter(Boolean), neu = zurWahl.filter(x => !dran.includes(x))
+  const andere = zurWahl.filter(x => x !== dran.at(-1)), wahl = neu.length ? neu : andere.length ? andere : zurWahl
+  if (!wahl.length) return
+  const art = wahl[Math.floor(Math.random() * wahl.length)]
+  if (neu.length) gezeigt = [...dran, art]; else { runde++; gezeigt = [art] }
+}
 const TUN = {
   zu: () => history.state?.tiefe ? history.back() : gehe(adresse().haupt, true),
   neustart: () => { anfang(); vonVorn() },
@@ -670,17 +680,21 @@ const TUN = {
   km: n => { km = +n; nichts = false; zeichnen() },
   filter: a => {
     if (a === 'alle') {
-      // Jeder Tipp auf Alle zeigt eine andere Art. Sind alle durch, beginnt eine neue Runde mit anderen Orten.
-      const zurWahl = arten().filter(x => x !== 'gemerkt'), dran = gezeigt.length ? gezeigt : [ORTE[ziele()[0]]?.art]
-      let rest = zurWahl.filter(x => !dran.includes(x))
-      if (!rest.length) { runde++; gezeigt = []; rest = zurWahl.filter(x => x !== dran.at(-1)) } else gezeigt = dran.filter(Boolean)
-      if (rest.length) gezeigt = [...gezeigt, rest[Math.floor(Math.random() * rest.length)]]
+      // Jeder Tipp auf Alle zeigt eine andere Art, auch wenn dort gerade alles zu ist.
+      artWechseln(arten().filter(x => x !== 'gemerkt'))
     } else { gezeigt = []; runde = 0 }
     filter = a
     zeichnen()
     ansagen()
   },
-  andereidee: () => { if (filter === 'alle') return TUN.filter('alle'); runde++; zeichnen(); ansagen() },
+  andereidee: () => {
+    if (!nochEiner()) return
+    const vorher = vorgeschlagen()
+    if (filter === 'alle') artWechseln(andereArten()); else runde++
+    if (vorgeschlagen() === vorher) runde++
+    zeichnen()
+    ansagen()
+  },
   klein: () => { klein = !klein; zeichnen() },
   thema: t => { thema = t; zeichnen() },
   umkreis: n => umkreisSetzen({ km: +n }),
