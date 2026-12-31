@@ -153,7 +153,7 @@ private fun Vorschlagsblatt(
             Hauptknopf("Ganzen Ring zeigen") { modell.umkreisSetzen(Umkreis(ring = true)) }
         }
         ziel == null && a.umkreis.aktiv && !laden.laedt && !laden.stadtLaedt -> Blatt(
-            modell, if (art == Schild.JETZT) null else art.titel, if (art == Schild.JETZT) "Nichts offen im Umkreis" else "Nichts im Umkreis", leerText(art, laden, a), hinweis,
+            modell, if (art == Schild.JETZT) null else art.titel, if (art == Schild.JETZT && a.arten.isNotEmpty()) "Nichts offen im Umkreis" else "Nichts im Umkreis", leerText(art, laden, a), hinweis,
         ) { Hauptknopf("Umkreis ändern", klick = filterZeigen) }
         ziel == null -> Blatt(modell, null, if (art == Schild.JETZT) "Noch keine Idee" else art.titel, leerText(art, laden, a), hinweis)
         else -> {

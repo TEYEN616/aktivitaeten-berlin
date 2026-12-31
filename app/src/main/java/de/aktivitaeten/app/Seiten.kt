@@ -228,6 +228,7 @@ const val NICHT_IM_RING = "Du bist gerade nicht im Ring"
 fun leerText(schild: Schild, laden: Ladestand, a: Ansicht) = when {
     laden.laedt || laden.stadtLaedt -> "Orte werden geladen …"
     a.ringFern -> "$NICHT_IM_RING. Dein Umkreis von ${a.umkreis.km} km reicht nicht hinein."
+    a.umkreis.aktiv && schild == Schild.JETZT && a.arten.isEmpty() -> "In deinem Umkreis (${a.umkreis.text}) hast du noch keinen Ort eingetragen."
     a.umkreis.aktiv && schild == Schild.JETZT -> "In deinem Umkreis (${a.umkreis.text}) hat gerade nichts Passendes offen."
     a.umkreis.aktiv && schild in a.leiste -> "Davon gibt es in deinem Umkreis (${a.umkreis.text}) gerade nichts."
     schild in HAUPTARTEN || schild == Schild.GEMERKT -> "Dafür hast du noch keinen Ort eingetragen."
