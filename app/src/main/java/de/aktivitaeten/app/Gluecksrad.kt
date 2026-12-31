@@ -175,7 +175,7 @@ fun RadSeite(a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Uni
         Text("Glücksrad", Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), style = MaterialTheme.typography.headlineLarge)
         if (a.hier == null) return@Column StandortHinweis(erlaubt, erlauben, Modifier.weight(1f))
         if (felder.isEmpty()) {
-            Text(if (a.umkreis.aktiv) leerText(Schild.JETZT, laden, a) + if (laden.laedt || laden.stadtLaedt) "" else " Ändern kannst du ihn auf der Karte." else "Gerade hat nichts Passendes offen. Schau später noch einmal vorbei.", Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
+            Text(if (a.ohneEigene) "Trag zuerst auf der Karte einen Ort ein. Dann kommt er aufs Rad." else if (a.umkreis.aktiv) leerText(Schild.JETZT, laden, a) + if (laden.laedt || laden.stadtLaedt) "" else " Ändern kannst du ihn auf der Karte." else "Gerade hat nichts Passendes offen. Schau später noch einmal vorbei.", Modifier.weight(1f).padding(20.dp), style = MaterialTheme.typography.headlineSmall)
         } else {
             Rad(felder, winkel, dreht, drehen, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
             val unten = felder[radFeld(winkel.value, felder.size)]
@@ -201,7 +201,7 @@ fun RadSeite(a: Ansicht, laden: Ladestand, erlaubt: Boolean, erlauben: () -> Uni
             }
         }
         // Geschlossenes bleibt grau sichtbar, sonst wirkt es wie gelöscht.
-        val zu = (a.leiste - zurWahl.map { it.schild }.toSet() - Schild.NATUR - Schild.GEMERKT).associateWith { s ->
+        val zu = (a.eigeneArten - zurWahl.map { it.schild }.toSet() - Schild.NATUR - Schild.GEMERKT).associateWith { s ->
             if (a.arten.none { it.schild == s }) "nicht im Umkreis" else if (s == Schild.HEUTE || s == Schild.BADEN) "gerade nicht" else "hat zu"
         }
         if (zurWahl.isNotEmpty() || zu.isNotEmpty()) {

@@ -165,15 +165,19 @@ fun Karte(modell: AppModell, a: Ansicht, laden: Ladestand, gross: Ort?, detail: 
         }
     }
 
-    LaunchedEffect(stil, a.flaeche) {
+    LaunchedEffect(stil, a.flaeche, a.umkreis) {
         val rand = a.flaeche.map { Point.fromLngLat(it.lon, it.lat) }
         stil?.getSourceAs<GeoJsonSource>("umkreis")
             ?.setGeoJson(FeatureCollection.fromFeatures(if (rand.isEmpty()) emptyList() else listOf(Feature.fromGeometry(Polygon.fromLngLats(listOf(rand + rand.first()))))))
         // Nur nach einer neuen Auswahl, sonst spränge die Karte beim Laufen und beim Wechsel der Reiter.
         val k = karte
         if (stil == null || k == null || a.hier == null || modell.umkreisImBild == a.umkreis) return@LaunchedEffect
+        val davor = modell.kameraDavor
+        modell.kameraDavor = modell.umkreisImBild?.let { it to k.cameraPosition }
         modell.umkreisImBild = a.umkreis
-        if (rand.isNotEmpty()) {
+        if (davor?.first == a.umkreis) {
+            k.animateCamera(CameraUpdateFactory.newCameraPosition(davor.second))
+        } else if (rand.isNotEmpty()) {
             val rahmen = LatLngBounds.Builder().includes(a.flaeche.map { LatLng(it.lat, it.lon) }).build()
             k.animateCamera(CameraUpdateFactory.newLatLngBounds(rahmen, (20 * context.resources.displayMetrics.density).toInt()))
         }

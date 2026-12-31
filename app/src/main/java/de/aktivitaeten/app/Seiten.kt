@@ -233,8 +233,8 @@ fun leerText(schild: Schild, laden: Ladestand, a: Ansicht) = when {
     schild in HAUPTARTEN || schild == Schild.GEMERKT -> "Dafür hast du noch keinen Ort eingetragen."
     schild == Schild.HEUTE && laden.termineLaden -> "Veranstaltungen werden geladen …"
     schild == Schild.HEUTE -> "Keine Veranstaltungen geladen. Prüfe das Internet und tippe oben rechts auf den Kreispfeil."
-    laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe oben rechts auf den Kreispfeil."
     schild == Schild.JETZT -> "Gerade hat nichts Passendes offen."
+    laden.fehler -> "Der Ortsdienst ist gerade nicht erreichbar. Tippe oben rechts auf den Kreispfeil."
     else -> "Davon gibt es hier gerade nichts."
 }
 

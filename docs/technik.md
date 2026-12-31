@@ -37,7 +37,7 @@ Der genaue Standort bleibt auf dem Handy. Postpass bekommt nur ein Rechteck um e
 OpenFreeMap die angesehenen Kartenkacheln. Orte werden neu geladen, wenn sie älter als eine Woche sind oder man sich
 mehr als 3 km vom letzten Bereich entfernt. Die letzte Ladung bleibt offline nutzbar. Keine Analyse, kein Backup.
 
-Bei 10 km Umkreis oder „Nur im Ring“ lädt die App zusätzlich Kultur, Natur, Eisbahnen, Baden und Spiel für ganz Berlin und Umland
+Bei 10 km Umkreis oder „Alles“ lädt die App zusätzlich Kultur, Natur, Eisbahnen, Baden und Spiel für ganz Berlin und Umland
 (etwa 1 MB, höchstens einmal pro Woche, `stadt.txt`). Diese Anfrage ist immer gleich und enthält keinen Standort.
 
 Veranstaltungen werden einmal am Tag für ganz Berlin geladen, ohne eigenen Standort. Die erkundeten Orte liegen nur
@@ -50,7 +50,7 @@ auf dem Handy und gehen beim Deinstallieren verloren.
 - Ort-Details sind ein Blatt über der Seite, von der man kommt. Die Zurück-Geste schließt zuerst das Blatt.
 - Unter der Karte steht der erste passende Vorschlag zur gewählten Art, bei laufender Tour die aktuelle Station. Tippen oder Ziehen am Griff verkleinert ihn auf den Namen.
 - „Andere Idee“ oder ein Wisch zur Seite bringt nur Orte, zu denen man jetzt loslaufen kann: zufällig eine andere Art, bei gewählter Art den nächsten Ort („Andere Bar“). Gibt es keinen, fehlt der Knopf und das Blatt federt zurück.
-- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, auch nachts. Die Karte zeigt dabei weiter alle Arten. Ist eine Art gewählt, werden die anderen zu kleinen Punkten.
+- Jeder Tipp auf „Alle“ schlägt zufällig eine andere Art vor. Erst wenn alle dran waren, wiederholt sich eine, dann mit dem nächsten Ort. Zur Wahl stehen alle Arten der Jahreszeit, in denen man etwas erkundet hat, auch nachts. Die Karte zeigt dabei alle erkundeten Orte. Ist eine Art gewählt, werden die übrigen erkundeten zu kleinen Punkten.
 - Hat eine Art gerade nichts offen, steht im Blatt „hat gerade zu“ mit der nächsten Öffnung und „Details“ statt „Loslaufen“.
 - Wählt man eine Art ohne Ort im Bild, zoomt die Karte bis zum nächsten heraus.
 
@@ -61,13 +61,16 @@ Ring und Umkreis bleiben gespeichert. Ein roter Punkt am Knopf zeigt, dass ein F
 
 - Gerechnet wird Luftlinie ab dem Standort. Die blaue Fläche endet bei „Nur im Ring“ an der Ringbahn. „Alles“ mit „Nur im Ring“ ist der ganze Ring.
 - Karte, „Alle“ und Glücksrad nehmen nur Orte aus der Fläche, auch bei eigenen Orten. Die Tour bleibt davon unberührt.
+- „Nur im Ring“ blendet nur aus und bringt nie Orte dazu. Der gezeigte Vorschlag bleibt stehen, solange er in der Fläche liegt. Wer zurückschaltet, bekommt den vorigen Vorschlag und Kartenausschnitt wieder.
 - Arten, die es nur außerhalb gibt, bleiben in der Leiste. Am Rad stehen sie grau mit „nicht im Umkreis“.
 - Reicht der Umkreis nicht bis in den Ring, bietet das Blatt „Ganzen Ring zeigen“ an.
 - Die Ringlinie liegt als `assets/ringbahn.txt` bei: einmalig aus OpenStreetMap (Linie S41), auf 5 m vereinfacht.
 
 ## Was erscheint und was vorgeschlagen wird
 
-Späti, Bar, Essen, Café und Natur erscheinen nur, wenn man den Ort selbst gespeichert hat. Veranstaltungen, Eislaufen, Kultur, Spiel und Baden kommen von allein. Die übrigen
+Späti, Bar, Essen, Café und Natur erscheinen nur, wenn man den Ort selbst gespeichert hat. Fremde Veranstaltungen, Eisbahnen,
+Kultur-, Spiel- und Badeorte erscheinen erst, wenn man ihre Art oben auf der Karte antippt. „Alle“, „Erkundet“, „auf dem Weg“ und das Glücksrad
+zeigen nur Erkundetes. Nur die Zufallstour nimmt weiter auch fremde Orte der gewählten Arten. Die übrigen
 geladenen Lokale und Parks findet nur die Suche beim Eintragen.
 
 Karte (Vorschlag), Kompass, Glücksrad und Zufallstour schlagen nichts vor, was gerade zu hat. Als Punkt bleibt es auf der Karte.
@@ -76,7 +79,7 @@ Karte (Vorschlag), Kompass, Glücksrad und Zufallstour schlagen nichts vor, was 
 - Bei Späti, Bar, Essen, Café und Natur kommen zuerst Orte bis 5 km. Weiter entfernte bis 35 km folgen nur, wenn dort nichts passt.
   Die Zufallstour bleibt bei ihrer Laufweite.
 - Parks ohne eingetragene Zeiten haben immer offen, eingetragene gelten. Badestellen und Tischtennisplatten ohne Zeiten gelten beim Vorschlagen als offen. Als „Passt jetzt“ und am Rad kommen sie nur bei Tageslicht. Über „Alle“ und den eigenen Knopf gibt es sie auch nachts. Parks kommen am Rad nicht vor.
-- Die Leiste der Karte zeigt immer alle Arten der Jahreszeit, zu denen es Orte gibt. Am Rad sind geschlossene grau und nicht wählbar.
+- Die Leiste der Karte zeigt immer alle Arten der Jahreszeit, zu denen es Orte gibt, auch fremde. Am Rad stehen nur Arten mit erkundeten Orten, geschlossene sind grau und nicht wählbar.
 - Saunen lädt und zeigt die App nicht. Eine selbst gespeicherte bleibt.
 - Vorstellungen (bis 5 Stunden oder ohne bekanntes Ende) fallen ab Beginn heraus, Ausstellungen und Märkte erst am Ende.
 - Kinos und Theater aus OpenStreetMap haben keine Anfangszeiten, dort zählen nur die Öffnungszeiten.

@@ -69,7 +69,7 @@ val HAUPTARTEN = listOf(Schild.SPAETI, Schild.BAR, Schild.ESSEN, Schild.CAFE, Sc
 /** Diese Arten zeigt die App nur, wenn man den Ort selbst gespeichert hat. */
 val EIGENE_ARTEN = HAUPTARTEN.flatMap { it.kategorien.toList() }.toSet()
 
-/** Was die App zeigt: eigene Orte immer, fremde nur bei Veranstaltungen, Eislaufen, Kultur, Spiel und Baden. */
+/** Was die App zeigen kann: eigene Orte immer, fremde nur bei Veranstaltungen, Eislaufen, Kultur, Spiel und Baden. Auf der Karte stehen fremde erst, wenn man ihre Art antippt. */
 fun sichtbar(alle: List<Ort>, gemerkt: List<Ort>): List<Ort> {
     val ids = gemerkt.mapTo(HashSet()) { it.id }
     return eigene(alle, gemerkt) + alle.filter { it.id !in ids && it.kategorie !in EIGENE_ARTEN }

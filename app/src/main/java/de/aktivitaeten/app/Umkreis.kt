@@ -45,8 +45,8 @@ import kotlin.math.sin
 data class Umkreis(val km: Int? = null, val ring: Boolean = false) {
     val aktiv get() = km != null || ring
     val text get() = listOfNotNull(km?.let { "$it km" }, if (!ring) null else if (km == null) "Ganzer Ring" else "Ring").joinToString()
-    /** Geladen sind sonst nur rund 9 km um den gerundeten Standort. */
-    val brauchtStadt get() = ring || km != null && km > 5
+    /** Geladen sind sonst nur rund 9 km um den gerundeten Standort. Der Ring zählt nicht mit: Er blendet nur aus und bringt nie Orte dazu. */
+    val brauchtStadt get() = km == null || km > 5
 
     fun enthaelt(p: Punkt, hier: Punkt, ringlinie: List<Punkt>) =
         (km == null || entfernung(hier, p) <= km * 1000) && (!ring || imRing(p, ringlinie))

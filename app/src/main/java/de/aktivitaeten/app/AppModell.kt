@@ -40,8 +40,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 
 /** [index]: der wievielte Vorschlag. [ort]: festes Ziel, auch wenn unterwegs etwas anderes näher kommt.
- * [gezeigt]: von „Alle“ in dieser Runde gezogene Arten, die letzte gilt. */
-data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val gezeigt: List<Schild> = emptyList()) {
+ * [gezeigt]: von „Alle“ in dieser Runde gezogene Arten, die letzte gilt. [bleibt]: stand beim Ändern des Umkreises da und
+ * gilt weiter, bis man etwas anderes wählt. [davor]: Umkreis und Wahl vor dieser Änderung. */
+data class Zielwahl(
+    val index: Int = 0, val ort: Ort? = null, val gezeigt: List<Schild> = emptyList(), val bleibt: String? = null, val davor: Pair<Umkreis, Zielwahl>? = null,
+) {
     fun runde(a: Ansicht) = gezeigt.ifEmpty { listOfNotNull(a.ziel?.ort?.kategorie?.schild) }
     /** Waren alle Arten dran, zeigt die nächste Runde andere Orte. */
     fun weiter(art: Schild, runde: List<Schild>) =
@@ -51,12 +54,18 @@ data class Zielwahl(val index: Int = 0, val ort: Ort? = null, val gezeigt: List<
 /** „Andere Idee“ und Wischen: nur zu einem anderen Ort, der sich jetzt lohnt. „Alle“ wechselt dabei die Art. */
 fun andereWahl(a: Ansicht, w: Zielwahl, zufall: Random = Random): Zielwahl {
     if (!a.nochEiner) return w
-    if (a.filter.schild != Schild.JETZT) return Zielwahl(w.index + 1)
     val runde = w.runde(a)
-    val art = andereArt(a.andereFelder, runde, zufall) ?: return w
-    val neu = w.weiter(art, runde)
-    val orte = a.arten.first { it.schild == art }.orte
+    val art = if (a.filter.schild == Schild.JETZT) andereArt(a.andereFelder, runde, zufall) ?: return w else null
+    val neu = if (art == null) Zielwahl(w.index + 1) else w.weiter(art, runde)
+    val orte = (if (art == null) a.feld!! else a.arten.first { it.schild == art }).orte
     return if (orte[neu.index.mod(orte.size)].ort.id == a.ziel?.ort?.id) neu.copy(index = neu.index + 1) else neu
+}
+
+/** Neuer Umkreis: Der gezeigte Ort bleibt stehen, solange er darin liegt. Zurück zum vorigen Umkreis gilt wieder die Wahl von dort. */
+fun umkreisWahl(a: Ansicht, w: Zielwahl, neu: Umkreis, ringlinie: List<Punkt>): Zielwahl {
+    w.davor?.let { (umkreis, wahl) -> if (umkreis == neu) return wahl }
+    val ort = a.ziel?.ort?.takeIf { neu.enthaelt(it.punkt, a.hier!!, ringlinie) }
+    return if (ort == null) Zielwahl(davor = a.umkreis to w) else w.copy(bleibt = ort.id, davor = a.umkreis to w)
 }
 
 data class Ansicht(
@@ -72,10 +81,12 @@ data class Ansicht(
     /** Festes Ziel: Dann zählt seine Art, nicht die Auswahl auf der Karte. */
     val gewaehlt: Boolean = false,
     val rad: List<Radfeld> = emptyList(),
-    /** Je Art, für die es gerade etwas gibt, ein Feld mit den besten Orten. */
+    /** Je Art, für die es gerade etwas gibt, ein Feld mit den besten erkundeten Orten. */
     val artenJetzt: List<Radfeld> = emptyList(),
-    /** Alle Arten der Jahreszeit, auch wenn gerade nichts offen hat. */
+    /** Alle Arten der Jahreszeit mit erkundeten Orten, auch wenn gerade nichts offen hat. */
     val arten: List<Radfeld> = emptyList(),
+    /** Hieraus kommt [ziel]. Bei einer gewählten Art auch mit fremden Orten, null heißt „Passt jetzt“. */
+    val feld: Radfeld? = null,
     val tourArten: List<Schild> = emptyList(),
     /** Geladen, aber noch kein eigener Ort: Dann hilft die Karte beim ersten Eintrag. */
     val ohneEigene: Boolean = false,
@@ -84,11 +95,13 @@ data class Ansicht(
     val flaeche: List<Punkt> = emptyList(),
     /** Auswahl auf der Karte: auch Arten, die es nur außerhalb des Umkreises gibt. */
     val leiste: List<Schild> = emptyList(),
-    /** Ist eine Art gewählt: alle anderen Orte, als kleine Punkte auf der Karte. */
+    /** Wie [leiste], aber nur Arten mit erkundeten Orten. */
+    val eigeneArten: List<Schild> = emptyList(),
+    /** Ist eine Art gewählt: die übrigen erkundeten Orte, als kleine Punkte auf der Karte. */
     val andere: List<Treffer> = emptyList(),
 ) {
     /** Arten mit einem anderen Ort als dem gezeigten, zu dem man jetzt loslaufen kann. */
-    val andereFelder get() = (if (filter.schild == Schild.JETZT) artenJetzt else arten.filter { f -> f.schild == filter.schild && f.orte.all { it.ort.lohntJetzt(jetzt) } })
+    val andereFelder get() = (if (filter.schild == Schild.JETZT) artenJetzt else listOfNotNull(feld).filter { f -> f.orte.all { it.ort.lohntJetzt(jetzt) } })
         .filter { f -> f.orte.any { it.ort.id != ziel?.ort?.id } }
     val nochEiner get() = andereFelder.isNotEmpty()
     /** Farbe des Bildschirms. */
@@ -158,6 +171,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
 
     /** Diesen Umkreis hat die Karte schon ins Bild geholt. */
     var umkreisImBild: Umkreis? = null
+
+    /** Umkreis und Kartenausschnitt vor der letzten Änderung, für den Weg zurück. */
+    var kameraDavor: Pair<Umkreis, org.maplibre.android.camera.CameraPosition>? = null
 
     /** Der Vorschlag unter der Karte, auf eine Zeile verkleinert. */
     var kastenKlein by mutableStateOf(false)
@@ -279,9 +295,9 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
     }
 
     fun umkreisSetzen(u: Umkreis) {
+        zielwahl.update { umkreisWahl(ansicht.value, it, u, ringlinie) }
         umkreis.value = u
         umkreisspeicher.schreiben(u)
-        zielwahl.value = Zielwahl()
         if (bereit) stadtAktualisieren()
     }
 
@@ -427,7 +443,7 @@ class AppModell(app: Application) : AndroidViewModel(app), LocationListener {
 
     /** Der gezeigte Vorschlag bleibt das Ziel, bis man etwas anderes wählt. Ein festes Ziel geht vor. */
     fun zielFesthalten(o: Ort) = zielwahl.update { if (it.ort == null) it.copy(ort = o) else it }
-    fun kompassBeenden() = zielwahl.update { Zielwahl(maxOf(it.index, 0), gezeigt = it.gezeigt) }
+    fun kompassBeenden() = zielwahl.update { it.copy(index = maxOf(it.index, 0), ort = null) }
     private fun alleOrte() = sichtbar(orte.value, gemerkt.value)
     private fun merker() = gemerkt.value.mapTo(HashSet()) { it.id }
     private fun punkt() = hier.value?.let { Punkt(it.latitude, it.longitude) }
@@ -475,28 +491,31 @@ fun rechnen(b: Bestand, ringlinie: List<Punkt>, hier: Punkt?, filter: Filter, wa
     val ohneStadt = zeigbar(alle)
     val ueberall = if (umkreis.brauchtStadt) zeigbar((alle + stadt).distinctBy { it.id }) else ohneStadt
     val orte = if (umkreis.aktiv) ueberall.filter { umkreis.enthaelt(it.punkt, hier, ringlinie) } else ueberall
+    // Fremdes gibt es nur, wenn man seine Art selbst antippt.
+    val meine = orte.filter { it.id in merker }
+    val gewaehlt = filter.schild.takeIf { it != Schild.JETZT }
+    val auswahl = if (gewaehlt == null || gewaehlt == Schild.GEMERKT) meine else orte
     fun treffer(o: Ort) = Treffer(o, entfernung(hier, o.punkt), richtung(hier, o.punkt))
-    val treffer = filtern(orte, hier, filter, jetzt, merker)
-    val arten = alleArten(orte, merker, hier, jetzt)
-    val art = if (filter.schild == Schild.JETZT) wahl.gezeigt.lastOrNull() else filter.schild
-    var idee: Idee? = null
-    val ziel = if (wahl.ort != null) {
-        treffer(wahl.ort)
-    } else if (art == null) {
-        val ideen = passtJetzt(orte, hier, jetzt, merker)
-        ideen.getOrNull(wahl.index % ideen.size.coerceAtLeast(1))?.let { (i, o) -> idee = i; treffer(o) }
-    } else {
-        arten.firstOrNull { it.schild == art }?.orte?.let { it[wahl.index.mod(it.size)] }
-            ?.also { t -> if (filter.schild == Schild.JETZT && t.ort.lohntJetzt(jetzt)) idee = IDEEN.firstOrNull { it.kategorie == t.ort.kategorie && it.passt(jetzt) } }
+    val treffer = filtern(auswahl, hier, filter, jetzt, merker)
+    val arten = alleArten(meine, merker, hier, jetzt)
+    val feld = if (gewaehlt == null) arten.firstOrNull { it.schild == wahl.gezeigt.lastOrNull() } else alleArten(auswahl, merker, hier, jetzt).firstOrNull { it.schild == gewaehlt }
+    val ziel = when {
+        wahl.ort != null -> treffer(wahl.ort)
+        // Ohne Art zählt nur, was jetzt passt.
+        else -> auswahl.firstOrNull { it.id == wahl.bleibt && (gewaehlt != null || wahl.gezeigt.isNotEmpty() || it.lohntJetzt(jetzt)) }?.let(::treffer)
+            ?: if (gewaehlt == null && wahl.gezeigt.isEmpty()) passtJetzt(meine, hier, jetzt, merker).let { it.getOrNull(wahl.index % it.size.coerceAtLeast(1)) }?.let { treffer(it.second) }
+            else feld?.orte?.let { it[wahl.index.mod(it.size)] }
     }
-    val weg = ziel?.let { aufDemWeg(orte, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
+    val idee = ziel?.ort?.takeIf { gewaehlt == null && wahl.ort == null && it.lohntJetzt(jetzt) }?.let { o -> IDEEN.firstOrNull { it.kategorie == o.kategorie && it.passt(jetzt) } }
+    val weg = ziel?.let { aufDemWeg(meine, hier, it.ort, jetzt, gemerkt = merker) }.orEmpty()
     return Ansicht(
         jetzt, hier, filter, treffer, ziel, weg, merker, idee, wahl.ort != null,
-        radfelder(orte, merker, hier, jetzt), artenJetzt(orte, merker, hier, jetzt), arten, tourArten(ohneStadt, merker, hier, jetzt),
-        alle.isNotEmpty() && gemerkt.isEmpty() && wahl.gezeigt.isEmpty(),
-        umkreis, flaeche(umkreis, hier, ringlinie), (if (umkreis.aktiv) alleArten(ueberall, merker, hier, jetzt) else arten).map { it.schild },
-        if (filter.schild == Schild.JETZT) emptyList() else treffer.mapTo(HashSet()) { it.ort.id }.let { da ->
-            filtern(orte, hier, filter.copy(schild = Schild.JETZT), jetzt, merker).filter { it.ort.id !in da }
+        radfelder(meine, merker, hier, jetzt), artenJetzt(meine, merker, hier, jetzt), arten, feld, tourArten(ohneStadt, merker, hier, jetzt),
+        alle.isNotEmpty() && gemerkt.isEmpty(),
+        umkreis, flaeche(umkreis, hier, ringlinie), alleArten(ueberall, merker, hier, jetzt).map { it.schild },
+        alleArten(ueberall.filter { it.id in merker }, merker, hier, jetzt).map { it.schild },
+        if (gewaehlt == null) emptyList() else treffer.mapTo(HashSet()) { it.ort.id }.let { da ->
+            filtern(meine, hier, filter.copy(schild = Schild.JETZT), jetzt, merker).filter { it.ort.id !in da }
         },
     )
 }

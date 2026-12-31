@@ -511,7 +511,7 @@ class LogikTest {
         val tags = zeit("2027-01-13T14:00")
         val nachts = zeit("2027-01-13T22:00")
         fun a(eigene: List<Ort>, jetzt: LocalDateTime, u: Umkreis = Umkreis()) =
-            rechnen(Bestand(listOf(fremderPark, museum), eigene, listOf(fremderPark.copy(id = "parkStadt")), u), ring, mitte, Filter(), Zielwahl(), jetzt)
+            rechnen(Bestand(listOf(fremderPark, museum), eigene + museum, listOf(fremderPark.copy(id = "parkStadt")), u), ring, mitte, Filter(), Zielwahl(), jetzt)
         fun Ansicht.alle() = (treffer + aufDemWeg + listOfNotNull(ziel) + (rad + arten + artenJetzt).flatMap { it.orte }).map { it.ort.id }.toSet()
 
         // Ohne eigenen Naturort: weder Park noch Art, auch nicht aus den Orten der ganzen Stadt. Das Museum bleibt.
@@ -581,10 +581,10 @@ class LogikTest {
         val bar = ort("bar", Kategorie.BAR, 52.521, 13.405, "Mo-Su 18:00-02:00")
         val kneipe = ort("kneipe", Kategorie.BAR, 52.522, 13.405, "Mo-Su 18:00-02:00")
         val museum = ort("museum", Kategorie.KULTUR, 52.523, 13.405, "Mo-Su 10:00-22:00")
-        fun a(eigene: List<Ort>, f: Filter) = rechnen(Bestand(listOf(museum), eigene, emptyList(), Umkreis()), ring, mitte, f, Zielwahl(), zeit("2027-01-13T20:00"))
-        val alle = a(listOf(bar, kneipe), Filter())
+        fun a(eigene: List<Ort>, f: Filter) = rechnen(Bestand(listOf(museum, museum.copy(id = "fremd")), eigene, emptyList(), Umkreis()), ring, mitte, f, Zielwahl(), zeit("2027-01-13T20:00"))
+        val alle = a(listOf(bar, kneipe, museum), Filter())
         assertTrue(alle.andere.isEmpty() && alle.nochEiner)
-        val bars = a(listOf(bar, kneipe), Filter(Schild.BAR))
+        val bars = a(listOf(bar, kneipe, museum), Filter(Schild.BAR))
         assertEquals(setOf("bar", "kneipe"), bars.treffer.map { it.ort.id }.toSet())
         assertEquals(listOf("museum"), bars.andere.map { it.ort.id })
         assertTrue(bars.nochEiner)
@@ -603,7 +603,7 @@ class LogikTest {
         )
         val bars = listOf(bar("a", "Mo-Su 18:00-02:00"), bar("b", "Mo-Su 18:00-02:00"), bar("zu", "Mo-Su 18:00-23:00"))
         fun a(eigene: List<Ort>, wann: LocalDateTime, w: Zielwahl = Zielwahl(), art: Schild = Schild.JETZT) =
-            rechnen(Bestand(frei, eigene, emptyList(), Umkreis()), ring, mitte, Filter(art), w, wann)
+            rechnen(Bestand(frei, eigene + frei, emptyList(), Umkreis()), ring, mitte, Filter(art), w, wann)
 
         // Jeder Wisch bringt einen anderen Ort, der sich lohnt, auch wenn „Alle“ gerade Geschlossenes zeigt.
         for (saat in 1..20) for (wann in listOf(nachts, abends)) for (start in listOf(Zielwahl(), Zielwahl(gezeigt = listOf(Schild.EIS)), Zielwahl(gezeigt = listOf(Schild.BAR, Schild.KULTUR)))) {
@@ -674,6 +674,78 @@ class LogikTest {
         assertEquals(listOf("", "5 km", "5 km, Ring", "Ganzer Ring"), listOf(Umkreis(), Umkreis(5), Umkreis(5, true), Umkreis(ring = true)).map { it.text })
     }
 
+    @Test fun fremdesNurInDerAngetipptenArt() {
+        val jetzt = zeit("2027-01-13T14:00")
+        val bar = ort("bar", Kategorie.BAR, 52.521, 13.405, "24/7")
+        val meinMuseum = ort("meinMuseum", Kategorie.KULTUR, 52.522, 13.405, "24/7")
+        val fremd = listOf(Kategorie.KULTUR, Kategorie.SPASS, Kategorie.EIS).map { ort("fremd$it", it, 52.5205, 13.405, "24/7") } +
+            ort("fremdTERMIN", Kategorie.TERMIN, 52.5205, 13.405).copy(termine = listOf(Termin(jetzt.minusHours(1), jetzt.plusHours(8))))
+        fun a(art: Schild, w: Zielwahl = Zielwahl(), eigene: List<Ort> = listOf(bar, meinMuseum)) = rechnen(Bestand(fremd, eigene, emptyList(), Umkreis()), ring, mitte, Filter(art), w, jetzt)
+        fun List<Treffer>.ids() = map { it.ort.id }.toSet()
+
+        for (art in listOf(Schild.JETZT, Schild.GEMERKT)) a(art).let { x ->
+            assertEquals(setOf("bar", "meinMuseum"), x.treffer.ids())
+            assertTrue(x.andere.isEmpty())
+            val sonst = x.aufDemWeg + listOfNotNull(x.ziel) + x.feld?.orte.orEmpty() + (x.rad + x.arten + x.artenJetzt).flatMap { it.orte }
+            assertEquals(setOf("bar", "meinMuseum"), sonst.ids())
+        }
+        // Angetippt kommt Fremdes dazu, die kleinen Punkte daneben bleiben eigene.
+        val kultur = a(Schild.KULTUR)
+        assertEquals(setOf("meinMuseum", "fremdKULTUR"), kultur.treffer.ids())
+        assertEquals(setOf("bar"), kultur.andere.ids())
+        assertTrue(kultur.nochEiner)
+        val erster = kultur.ziel!!.ort.id
+        assertEquals(setOf("meinMuseum", "fremdKULTUR") - erster, setOf(a(Schild.KULTUR, andereWahl(kultur, Zielwahl())).ziel!!.ort.id))
+        // Die Knöpfe bleiben auch ohne eigenen Ort darin, am Rad stehen nur eigene Arten.
+        val fremdeArten = listOf(Schild.HEUTE, Schild.EIS, Schild.KULTUR, Schild.SPASS)
+        assertTrue(a(Schild.JETZT).leiste.containsAll(fremdeArten))
+        assertEquals(setOf(Schild.BAR, Schild.KULTUR, Schild.GEMERKT), a(Schild.JETZT).eigeneArten.toSet())
+        for (art in fremdeArten) assertTrue("fremd${art.kategorien[0]}" in a(art).treffer.ids() && a(art).ziel != null)
+        // Ganz ohne eigene Orte lädt „Alle“ zum Eintragen ein, die Tour nimmt weiter auch Fremdes.
+        a(Schild.JETZT, eigene = emptyList()).let { assertTrue(it.einladen && it.treffer.isEmpty() && it.ziel == null && Schild.KULTUR in it.tourArten) }
+    }
+
+    @Test fun ringBlendetNurAusUndStelltWiederHer() {
+        val jetzt = zeit("2027-01-13T20:00")
+        // Knapp außerhalb des Rings, eigene und fremde Orte auf beiden Seiten.
+        val stadion = Punkt(52.5147, 13.2395)
+        fun da(id: String, k: Kategorie, innen: Boolean, n: Int) = ort(id, k, (if (innen) 52.5060 else 52.5150) + n * 0.0005, if (innen) 13.3000 else 13.2450, "Mo-Su 10:00-23:00")
+        val meine = listOf(true, false).flatMap { i -> listOf(Kategorie.BAR, Kategorie.RESTAURANT, Kategorie.KULTUR).flatMapIndexed { n, k -> listOf(da("$k-$i-1", k, i, n), da("$k-$i-2", k, i, n + 5)) } }
+        val nah = listOf(da("kinoNah", Kategorie.KULTUR, false, 9))
+        val stadt = listOf(da("kinoStadt", Kategorie.KULTUR, true, 9), ort("kinoFern", Kategorie.KULTUR, 52.5220, 13.4100, "Mo-Su 10:00-23:00"), meine[4].copy(zeiten = null))
+        fun a(u: Umkreis, art: Schild, w: Zielwahl) = rechnen(Bestand(nah, meine, stadt, u), ring, stadion, Filter(art), w, jetzt)
+        var geblieben = 0
+        for (km in UMKREISE) for (art in listOf(Schild.JETZT, Schild.GEMERKT, Schild.BAR, Schild.KULTUR)) for (index in 0..4) for (gezeigt in listOf(emptyList(), listOf(Schild.KULTUR))) {
+            val aus = Umkreis(km)
+            val an = Umkreis(km, ring = true)
+            val w = Zielwahl(index, gezeigt = gezeigt.takeIf { art == Schild.JETZT }.orEmpty())
+            val vorher = a(aus, art, w)
+            val wRing = umkreisWahl(vorher, w, an, ring)
+            val imRing = a(an, art, wRing)
+            // Ring an: nur weniger, und jeder Ort sieht genauso aus wie vorher.
+            assertTrue(vorher.treffer.containsAll(imRing.treffer) && (vorher.treffer + vorher.andere).containsAll(imRing.andere))
+            assertTrue(imRing.treffer.all { an.enthaelt(it.ort.punkt, stadion, ring) })
+            assertEquals(vorher.leiste, imRing.leiste)
+            // Der Vorschlag bleibt, solange er im Bereich liegt.
+            if (vorher.ziel != null && an.enthaelt(vorher.ziel!!.ort.punkt, stadion, ring)) { assertEquals(vorher.ziel, imRing.ziel); geblieben++ }
+            else imRing.ziel?.let { assertTrue(an.enthaelt(it.ort.punkt, stadion, ring)) }
+            // Ring aus: genau der Stand von vorher, auch nach mehrmaligem Wechsel.
+            assertEquals(w, umkreisWahl(imRing, wRing, aus, ring))
+            assertEquals(vorher, a(aus, art, umkreisWahl(imRing, wRing, aus, ring)))
+            // Im Ring gewischt: Dann bleibt der neue Ort auch ohne Ring, und der nächste Wisch bringt einen anderen.
+            if (imRing.nochEiner) {
+                val w2 = andereWahl(imRing, wRing, kotlin.random.Random(index))
+                val gewischt = a(an, art, w2)
+                assertTrue(gewischt.ziel!!.ort.id != imRing.ziel?.ort?.id)
+                val w3 = umkreisWahl(gewischt, w2, aus, ring)
+                val danach = a(aus, art, w3)
+                assertEquals(gewischt.ziel, danach.ziel)
+                assertTrue(a(aus, art, andereWahl(danach, w3, kotlin.random.Random(index))).ziel!!.ort.id != danach.ziel!!.ort.id)
+            }
+        }
+        assertTrue(geblieben > 0)
+    }
+
     @Test fun umkreisGiltFuerKarteAlleUndRad() {
         val abends = zeit("2027-01-13T20:00")
         val stadion = Punkt(52.5147, 13.2395)
@@ -683,11 +755,10 @@ class LogikTest {
             ort("bahnAussen", Kategorie.EIS, 52.5160, 13.2400, "Mo-Su 10:00-22:00"),
         )
         val stadt = listOf(ort("kinoRing", Kategorie.KULTUR, 52.5050, 13.3300, "Mo-Su 10:00-23:00"))
-        fun a(u: Umkreis, art: Schild = Schild.JETZT) = rechnen(Bestand(orte, orte.take(2), stadt, u), ring, stadion, Filter(art), Zielwahl(), abends)
+        fun a(u: Umkreis, art: Schild = Schild.JETZT) = rechnen(Bestand(orte, orte + stadt, stadt, u), ring, stadion, Filter(art), Zielwahl(), abends)
         fun Ansicht.ids() = treffer.map { it.ort.id }.toSet()
 
-        // Ohne Auswahl bleibt alles wie vorher, auch ohne die Orte der ganzen Stadt.
-        assertEquals(setOf("barAussen", "barRing", "bahnAussen"), a(Umkreis()).ids())
+        assertEquals(setOf("barAussen", "barRing", "bahnAussen", "kinoRing"), a(Umkreis()).ids())
         assertEquals(a(Umkreis()).arten.map { it.schild }, a(Umkreis()).leiste)
 
         val imRing = a(Umkreis(ring = true))

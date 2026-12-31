@@ -23,7 +23,7 @@ Ein Pfeil, immer nur der nächste Schritt, keine Kosten. Eislaufen und Baden ers
 | **Ein Vorschlag, ein Tipper** | Unter der Karte steht, was zu Uhrzeit und Jahreszeit passt. „Loslaufen“ genügt. Passt es dir nicht, wisch es zur Seite oder tipp auf „Andere Idee“. |
 | **Nur Offenes** | Die App schickt dich nirgendwohin, wo gerade zu ist. Bei geschlossenen Orten steht, wann sie wieder öffnen. |
 | **Wegführung** | „300 m, links abbiegen“. Der Pfeil dreht sich mit wie ein Kompass. |
-| **Deine Orte** | Spätis, Bars, Cafés, Essen und Natur trägst du selbst ein. So stehen dort nur Orte, die du gut findest. Kultur, Spiel, Eislaufen, Baden und Veranstaltungen kommen von allein dazu. Deine Orte bleiben auf deinem Handy und lassen sich als Datei sichern. |
+| **Deine Orte** | Spätis, Bars, Cafés, Essen und Natur trägst du selbst ein. So stehen dort nur Orte, die du gut findest. Kultur, Spiel, Eislaufen, Baden und Veranstaltungen aus ganz Berlin blendest du mit einem Tipp dazu. Deine Orte bleiben auf deinem Handy und lassen sich als Datei sichern. |
 | **Filter** | Zeigt nur, was offen hat, was 1, 2, 5 oder 10 km um dich liegt oder was innerhalb der Ringbahn ist. Alles lässt sich kombinieren. |
 | **Heute los** | Veranstaltungen in Berlin. |
 | **Glücksrad** | Wenn du dich nicht entscheiden kannst. Es zeigt Ideen, die gerade passen, oder nur die Arten, auf die du Lust hast. |
